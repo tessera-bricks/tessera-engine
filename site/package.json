@@ -1,0 +1,16 @@
+{
+ "name": "tessera-engine-site",
+ "private": true,
+ "type": "module",
+ "scripts": {
+  "sync": "python3 tools/sync-docs.py",
+  "dev": "python3 tools/sync-docs.py && astro dev",
+  "build": "python3 tools/sync-docs.py && astro build",
+  "preview": "astro preview"
+ },
+ "dependencies": {
+  "@astrojs/starlight": "^0.37.7",
+  "@tessera/docs-theme": "file:../../tessera-docs-theme/dist-pack/tessera-docs-theme-0.1.0.tgz",
+  "astro": "^5.15.9"
+ }
+}
