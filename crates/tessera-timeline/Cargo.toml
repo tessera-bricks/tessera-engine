@@ -1,0 +1,17 @@
+[package]
+name = "tessera-timeline"
+description = "Animation of a staged scene: keyframed tracks on named properties, camera cuts and links, as plain serialisable data"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+tessera-stage = { path = "../tessera-stage" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+# Held at 11: from 12 on, evalexpr is AGPL-3.0, which would apply to the whole program. 11.x is MIT.
+evalexpr = "=11.3.1"
+# Keyframe evaluation borrowed from EffectCraft (MIT OR Apache-2.0), pinned to a commit.
+effectcraft-keyframe = { git = "https://github.com/storytold/effectcraft", rev = "1738360417403d8780aa3a4949bd6f6a49b6588d" }
+effectcraft-time = { git = "https://github.com/storytold/effectcraft", rev = "1738360417403d8780aa3a4949bd6f6a49b6588d" }

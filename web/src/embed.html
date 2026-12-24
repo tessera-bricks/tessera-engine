@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14161a; }
+  tessera-viewer { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<!-- The viewer to put in an <iframe>. The page around it controls it with postMessage (see embed.js).
+     URL parameters become attributes of the element:
+       ?src=…&ldraw=…&manifest=…&stage=…&timeline=…&edges=true&conditional=true&autoplay=1&interactive=false&backend=gl&loader=…
+     and ?origin=https://host.example restricts who may talk to it (and who hears from it). -->
+<tessera-viewer id="v"></tessera-viewer>
+<script type="module" src="./embed.js"></script>
+</body>
+</html>

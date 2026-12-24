@@ -1,0 +1,88 @@
+{
+ "theme": "vallee-montagneuse",
+ "images": 1,
+ "overall": [
+  [
+   "#b2bac1",
+   0.161
+  ],
+  [
+   "#414732",
+   0.143
+  ],
+  [
+   "#282914",
+   0.137
+  ],
+  [
+   "#f0f2f2",
+   0.136
+  ],
+  [
+   "#31341c",
+   0.127
+  ],
+  [
+   "#1b1c0a",
+   0.115
+  ],
+  [
+   "#d2d7db",
+   0.11
+  ],
+  [
+   "#7c8273",
+   0.07
+  ]
+ ],
+ "sky": [
+  [
+   "#b7bcc3",
+   0.42
+  ],
+  [
+   "#ccd0d5",
+   0.248
+  ],
+  [
+   "#f0f0f0",
+   0.242
+  ],
+  [
+   "#7d7f7f",
+   0.09
+  ]
+ ],
+ "ground": [
+  [
+   "#282c0a",
+   0.29
+  ],
+  [
+   "#393c14",
+   0.285
+  ],
+  [
+   "#181b05",
+   0.227
+  ],
+  [
+   "#837f5c",
+   0.197
+  ]
+ ],
+ "mean_luminance": 0.457,
+ "note": "colours only; extracted from local reference images that are not committed",
+ "zones": {
+  "herbe_ombre": "#272d0d",
+  "herbe_soleil": "#4f4f25",
+  "roche_gauche": "#292f32",
+  "roche_droite": "#292611",
+  "brume_vallee": "#87acbf",
+  "gravier": "#868463",
+  "ciel_bleu": "#2b2617",
+  "nuage_sombre": "#b7babc",
+  "nuage_clair": "#eaebec",
+  "neige": "#988d7f"
+ }
+}

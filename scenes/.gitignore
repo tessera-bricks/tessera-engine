@@ -1,0 +1,8 @@
+reference/
+__pycache__/
+_shots/
+# Lighter variants written by `scene.py`: nothing in the application reads them
+*/scene.light.json
+*/scene.min.json
+# Working notes, kept on this machine only
+BRIEF-environments.md

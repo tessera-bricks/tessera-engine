@@ -1,0 +1,959 @@
+{
+ "exposure": 1.5,
+ "lighting": [
+  {
+   "id": "sky",
+   "kind": {
+    "hemisphere": {
+     "ground_color": 1709069
+    }
+   },
+   "color": 7240328,
+   "intensity": 1.5,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "lamp-0",
+   "kind": {
+    "spot": {
+     "position": [
+      6.9282,
+      -0.15000000000000002,
+      4.8
+     ],
+     "target": [
+      8.66025,
+      2.75,
+      6.0
+     ],
+     "angle": 22,
+     "penumbra": 0.85
+    }
+   },
+   "color": 16753215,
+   "intensity": 1.3,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "lamp-1",
+   "kind": {
+    "spot": {
+     "position": [
+      0.0,
+      -0.15000000000000002,
+      9.6
+     ],
+     "target": [
+      0.0,
+      2.75,
+      12.0
+     ],
+     "angle": 22,
+     "penumbra": 0.85
+    }
+   },
+   "color": 16753215,
+   "intensity": 1.3,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "lamp-2",
+   "kind": {
+    "spot": {
+     "position": [
+      -6.9282,
+      -0.15000000000000002,
+      4.8
+     ],
+     "target": [
+      -8.66025,
+      2.75,
+      6.0
+     ],
+     "angle": 22,
+     "penumbra": 0.85
+    }
+   },
+   "color": 16753215,
+   "intensity": 1.3,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "lamp-3",
+   "kind": {
+    "spot": {
+     "position": [
+      -6.9282,
+      -0.15000000000000002,
+      -4.8
+     ],
+     "target": [
+      -8.66025,
+      2.75,
+      -6.0
+     ],
+     "angle": 22,
+     "penumbra": 0.85
+    }
+   },
+   "color": 16753215,
+   "intensity": 1.3,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "lamp-4",
+   "kind": {
+    "spot": {
+     "position": [
+      -0.0,
+      -0.15000000000000002,
+      -9.6
+     ],
+     "target": [
+      -0.0,
+      2.75,
+      -12.0
+     ],
+     "angle": 22,
+     "penumbra": 0.85
+    }
+   },
+   "color": 16753215,
+   "intensity": 1.3,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "lamp-5",
+   "kind": {
+    "spot": {
+     "position": [
+      6.9282,
+      -0.15000000000000002,
+      -4.8
+     ],
+     "target": [
+      8.66025,
+      2.75,
+      -6.0
+     ],
+     "angle": 22,
+     "penumbra": 0.85
+    }
+   },
+   "color": 16753215,
+   "intensity": 1.3,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  }
+ ],
+ "sky": {
+  "color": 1316378
+ },
+ "ground": {
+  "style": null,
+  "fog": null,
+  "water": null,
+  "trail": null,
+  "glow": 0.3,
+  "ao": 0.5,
+  "self_shadow": 0.0,
+  "shape": "disc",
+  "size": 15.5,
+  "relief": 0.5,
+  "relief_scale": 3.5,
+  "edge_fade": 0.0,
+  "variation": 0.5,
+  "texture": {
+   "procedural": "dirt",
+   "color": 10517586,
+   "tile_size": 420,
+   "bump": 1.6,
+   "roughness": 0.96,
+   "metalness": 0.0,
+   "anti_tiling": true
+  },
+  "rocks": {
+   "count": 70,
+   "size": 0.09,
+   "color": 14731688,
+   "min_radius": 3.0,
+   "max_radius": 9.0
+  },
+  "seed": 3,
+  "flat_radius": 2.6,
+  "horizon": false,
+  "reflection": 0.0,
+  "reflection_blur": 1.0
+ },
+ "walls": [],
+ "platform": null,
+ "solids": [
+  {
+   "id": "lampe-corps-0",
+   "shape": "box",
+   "position": [
+    6.9282,
+    0.15,
+    4.8
+   ],
+   "size": [
+    0.26,
+    0.3,
+    0.26
+   ],
+   "aim_at": null,
+   "color": 1579291,
+   "roughness": 0.4,
+   "metalness": 0.6,
+   "emissive": 0.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-lentille-0",
+   "shape": "box",
+   "position": [
+    6.9282,
+    0.33,
+    4.8
+   ],
+   "size": [
+    0.15,
+    0.05,
+    0.15
+   ],
+   "aim_at": null,
+   "color": 16753215,
+   "roughness": 0.2,
+   "metalness": 0.0,
+   "emissive": 4.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-corps-1",
+   "shape": "box",
+   "position": [
+    0.0,
+    0.15,
+    9.6
+   ],
+   "size": [
+    0.26,
+    0.3,
+    0.26
+   ],
+   "aim_at": null,
+   "color": 1579291,
+   "roughness": 0.4,
+   "metalness": 0.6,
+   "emissive": 0.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-lentille-1",
+   "shape": "box",
+   "position": [
+    0.0,
+    0.33,
+    9.6
+   ],
+   "size": [
+    0.15,
+    0.05,
+    0.15
+   ],
+   "aim_at": null,
+   "color": 16753215,
+   "roughness": 0.2,
+   "metalness": 0.0,
+   "emissive": 4.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-corps-2",
+   "shape": "box",
+   "position": [
+    -6.9282,
+    0.15,
+    4.8
+   ],
+   "size": [
+    0.26,
+    0.3,
+    0.26
+   ],
+   "aim_at": null,
+   "color": 1579291,
+   "roughness": 0.4,
+   "metalness": 0.6,
+   "emissive": 0.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-lentille-2",
+   "shape": "box",
+   "position": [
+    -6.9282,
+    0.33,
+    4.8
+   ],
+   "size": [
+    0.15,
+    0.05,
+    0.15
+   ],
+   "aim_at": null,
+   "color": 16753215,
+   "roughness": 0.2,
+   "metalness": 0.0,
+   "emissive": 4.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-corps-3",
+   "shape": "box",
+   "position": [
+    -6.9282,
+    0.15,
+    -4.8
+   ],
+   "size": [
+    0.26,
+    0.3,
+    0.26
+   ],
+   "aim_at": null,
+   "color": 1579291,
+   "roughness": 0.4,
+   "metalness": 0.6,
+   "emissive": 0.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-lentille-3",
+   "shape": "box",
+   "position": [
+    -6.9282,
+    0.33,
+    -4.8
+   ],
+   "size": [
+    0.15,
+    0.05,
+    0.15
+   ],
+   "aim_at": null,
+   "color": 16753215,
+   "roughness": 0.2,
+   "metalness": 0.0,
+   "emissive": 4.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-corps-4",
+   "shape": "box",
+   "position": [
+    -0.0,
+    0.15,
+    -9.6
+   ],
+   "size": [
+    0.26,
+    0.3,
+    0.26
+   ],
+   "aim_at": null,
+   "color": 1579291,
+   "roughness": 0.4,
+   "metalness": 0.6,
+   "emissive": 0.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-lentille-4",
+   "shape": "box",
+   "position": [
+    -0.0,
+    0.33,
+    -9.6
+   ],
+   "size": [
+    0.15,
+    0.05,
+    0.15
+   ],
+   "aim_at": null,
+   "color": 16753215,
+   "roughness": 0.2,
+   "metalness": 0.0,
+   "emissive": 4.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-corps-5",
+   "shape": "box",
+   "position": [
+    6.9282,
+    0.15,
+    -4.8
+   ],
+   "size": [
+    0.26,
+    0.3,
+    0.26
+   ],
+   "aim_at": null,
+   "color": 1579291,
+   "roughness": 0.4,
+   "metalness": 0.6,
+   "emissive": 0.0,
+   "follow": null,
+   "on_ground": true
+  },
+  {
+   "id": "lampe-lentille-5",
+   "shape": "box",
+   "position": [
+    6.9282,
+    0.33,
+    -4.8
+   ],
+   "size": [
+    0.15,
+    0.05,
+    0.15
+   ],
+   "aim_at": null,
+   "color": 16753215,
+   "roughness": 0.2,
+   "metalness": 0.0,
+   "emissive": 4.0,
+   "follow": null,
+   "on_ground": true
+  }
+ ],
+ "smooth_normals": true,
+ "environment_intensity": 0.6,
+ "scatter": [],
+ "params": [
+  {
+   "id": "cavern_radius",
+   "label": "Chamber radius",
+   "group": "Chamber",
+   "min": 5,
+   "max": 24,
+   "unit": "r",
+   "default": 10.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/radius",
+     "scale": 1,
+     "offset": 0
+    },
+    {
+     "path": "ground/size",
+     "scale": 1.55,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-0/position/0",
+     "scale": 0.69282,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-0/position/2",
+     "scale": 0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-0/target/0",
+     "scale": 0.866025,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-0/target/2",
+     "scale": 0.6,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-0/position/0",
+     "scale": 0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-0/position/2",
+     "scale": 0.48,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-0/position/0",
+     "scale": 0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-0/position/2",
+     "scale": 0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-1/position/0",
+     "scale": 0.0,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-1/position/2",
+     "scale": 0.96,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-1/target/0",
+     "scale": 0.0,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-1/target/2",
+     "scale": 1.2,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-1/position/0",
+     "scale": 0.0,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-1/position/2",
+     "scale": 0.96,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-1/position/0",
+     "scale": 0.0,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-1/position/2",
+     "scale": 0.96,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-2/position/0",
+     "scale": -0.69282,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-2/position/2",
+     "scale": 0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-2/target/0",
+     "scale": -0.866025,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-2/target/2",
+     "scale": 0.6,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-2/position/0",
+     "scale": -0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-2/position/2",
+     "scale": 0.48,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-2/position/0",
+     "scale": -0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-2/position/2",
+     "scale": 0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-3/position/0",
+     "scale": -0.69282,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-3/position/2",
+     "scale": -0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-3/target/0",
+     "scale": -0.866025,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-3/target/2",
+     "scale": -0.6,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-3/position/0",
+     "scale": -0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-3/position/2",
+     "scale": -0.48,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-3/position/0",
+     "scale": -0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-3/position/2",
+     "scale": -0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-4/position/0",
+     "scale": -0.0,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-4/position/2",
+     "scale": -0.96,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-4/target/0",
+     "scale": -0.0,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-4/target/2",
+     "scale": -1.2,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-4/position/0",
+     "scale": -0.0,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-4/position/2",
+     "scale": -0.96,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-4/position/0",
+     "scale": -0.0,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-4/position/2",
+     "scale": -0.96,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-5/position/0",
+     "scale": 0.69282,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-5/position/2",
+     "scale": -0.48,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-5/target/0",
+     "scale": 0.866025,
+     "offset": 0
+    },
+    {
+     "path": "lights/lamp-5/target/2",
+     "scale": -0.6,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-5/position/0",
+     "scale": 0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-corps-5/position/2",
+     "scale": -0.48,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-5/position/0",
+     "scale": 0.69282,
+     "offset": 0
+    },
+    {
+     "path": "solids/lampe-lentille-5/position/2",
+     "scale": -0.48,
+     "offset": 0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "cavern_height",
+   "label": "Vault height",
+   "group": "Chamber",
+   "min": 3,
+   "max": 16,
+   "unit": "r",
+   "default": 6.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/height",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "cavern_cyl",
+   "label": "Shape: egg \u2194 cylinder",
+   "group": "Chamber",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/cylinder",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "cavern_belly",
+   "label": "Widest point (low \u2194 high)",
+   "group": "Chamber",
+   "min": 0,
+   "max": 0.9,
+   "unit": null,
+   "default": 0.3,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/belly",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "cavern_rough",
+   "label": "Wall roughness",
+   "group": "Walls",
+   "min": 0,
+   "max": 3,
+   "unit": "r",
+   "default": 1.1,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/roughness",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "cavern_scale",
+   "label": "Size of the relief",
+   "group": "Walls",
+   "min": 0.4,
+   "max": 6,
+   "unit": "r",
+   "default": 2.6,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/scale",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": true
+  },
+  {
+   "id": "cavern_ridge",
+   "label": "Sharp slabs",
+   "group": "Walls",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.7,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/ridge",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": true
+  },
+  {
+   "id": "cavern_glow",
+   "label": "Ambient light of the setting",
+   "group": "Light",
+   "min": 0,
+   "max": 1.5,
+   "unit": null,
+   "default": 0.3,
+   "value": null,
+   "targets": [
+    {
+     "path": "cavern/glow",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "light_hemi",
+   "label": "Ambient light on the model",
+   "group": "Light",
+   "min": 0,
+   "max": 3,
+   "unit": null,
+   "default": 1.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "lights/sky/intensity",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "light_lamps",
+   "label": "Amber spotlights: intensity",
+   "group": "Light",
+   "min": 0,
+   "max": 8,
+   "unit": null,
+   "default": 1.3,
+   "value": null,
+   "targets": [
+    {
+     "path": "lights/lamp*/intensity",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "structure",
+   "advanced": false
+  },
+  {
+   "id": "ground_glow",
+   "label": "Ground: own light (mood)",
+   "group": "Ground",
+   "min": 0,
+   "max": 1.5,
+   "unit": null,
+   "default": 0.3,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/glow",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  }
+ ],
+ "waterfalls": [],
+ "cavern": {
+  "enabled": true,
+  "radius": 10.0,
+  "stretch": 1.2,
+  "height": 6.5,
+  "belly": 0.3,
+  "cylinder": 0.0,
+  "roughness": 1.1,
+  "scale": 2.6,
+  "ridge": 0.7,
+  "colors": [
+   4869456,
+   5593179,
+   4014147,
+   5065284,
+   6251366
+  ],
+  "glow": 0.3,
+  "seed": 7
+ }
+}

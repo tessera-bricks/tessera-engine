@@ -1,0 +1,1605 @@
+{
+ "exposure": 1.0,
+ "lighting": [
+  {
+   "id": "sky",
+   "kind": {
+    "hemisphere": {
+     "ground_color": 7375016
+    }
+   },
+   "color": 12899566,
+   "intensity": 0.62,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "sun",
+   "kind": {
+    "directional": {
+     "azimuth": -35,
+     "elevation": 9
+    }
+   },
+   "color": 16766692,
+   "intensity": 2.2,
+   "enabled": true,
+   "cast_shadow": true,
+   "space": "model"
+  }
+ ],
+ "sky": {
+  "clouds": {
+   "sun_azimuth": -35,
+   "sun_elevation": 9,
+   "coverage": 0.04,
+   "cloud_scale": 0.8,
+   "zenith": 12109016,
+   "horizon": 14333126,
+   "sun_color": 16767462,
+   "ground": 9085116,
+   "haze": 0.45,
+   "sun_size": 1.0,
+   "sun_glow": 1.0
+  }
+ },
+ "ground": {
+  "style": {
+   "canyon": {
+    "strata": [
+     13228522,
+     7313346,
+     10797020,
+     4881064,
+     12176866,
+     5799848
+    ],
+    "floor_color": 4159658,
+    "dust_color": 15003126,
+    "depth": 12.0,
+    "floor_width": 11.5,
+    "slope_width": 9.0,
+    "meander": 6.5,
+    "steps": 11.5,
+    "bench": 0.55,
+    "shape": 0,
+    "opening": 110,
+    "opening_dir": 0,
+    "crest": 3.0,
+    "warp": 2.0,
+    "ridge": 0.5,
+    "terracing": 0.35,
+    "roughness": 1.5,
+    "strata_height": 1.2,
+    "gain": 1.3
+   }
+  },
+  "fog": {
+   "start": 0.72,
+   "end": 0.87,
+   "density": 0.37,
+   "color": 13480905,
+   "relative": true
+  },
+  "water": null,
+  "trail": {
+   "enabled": true,
+   "angle": 0.0,
+   "length": 65.0,
+   "width": 1.5,
+   "meander": 3.0,
+   "wave": 14.0,
+   "color": 11847900,
+   "clear": 0.6,
+   "rough": 0.2,
+   "level": 0.5,
+   "shoulder": 0.2,
+   "seed": 5,
+   "from_model": false,
+   "moss": 0.0
+  },
+  "glow": 0.0,
+  "ao": 0.85,
+  "self_shadow": 0.7,
+  "shape": "disc",
+  "size": 45,
+  "relief": 0.5,
+  "relief_scale": 4.5,
+  "edge_fade": 0.0,
+  "variation": 0.7,
+  "texture": {
+   "procedural": null,
+   "color": 11126496,
+   "tile_size": 200.0,
+   "bump": 0.0,
+   "roughness": 0.3,
+   "metalness": 0.0,
+   "anti_tiling": false
+  },
+  "rocks": {
+   "count": 50,
+   "size": 0.06,
+   "color": 6122368,
+   "min_radius": 2.8,
+   "max_radius": 20
+  },
+  "seed": 12,
+  "flat_radius": 2.6,
+  "horizon": true,
+  "reflection": 0.0,
+  "reflection_blur": 1.0
+ },
+ "walls": [],
+ "platform": null,
+ "solids": [],
+ "smooth_normals": true,
+ "environment_intensity": 0.8,
+ "scatter": [
+  {
+   "id": "drifts",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "boulder",
+   "count": 50,
+   "seed": 4,
+   "min_radius": 5.0,
+   "max_radius": 30.0,
+   "size": 0.5,
+   "size_var": 0.7,
+   "width": 0.36,
+   "colors": [
+    13028305,
+    16777215,
+    10199467
+   ],
+   "snow": 0.55,
+   "snow_color": 15660025,
+   "min_gap": 0.8,
+   "stretch": 1.6,
+   "flat": 0.8,
+   "heading": 0,
+   "heading_var": 0.45,
+   "tilt": 8,
+   "tint": 6714764
+  },
+  {
+   "id": "trail_gravel",
+   "keep_off_trail": false,
+   "on_trail": true,
+   "on_water": false,
+   "kind": "pebble",
+   "count": 800,
+   "seed": 23,
+   "min_radius": 5.0,
+   "max_radius": 16.0,
+   "size": 0.05,
+   "size_var": 0.9,
+   "width": 0.36,
+   "colors": [
+    1057338,
+    1584198,
+    793134
+   ],
+   "snow": 0.0,
+   "snow_color": 15922682,
+   "min_gap": 0.05,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  },
+  {
+   "id": "gravel",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "pebble",
+   "count": 600,
+   "seed": 29,
+   "min_radius": 2.8,
+   "max_radius": 16.0,
+   "size": 0.08,
+   "size_var": 0.9,
+   "width": 0.36,
+   "colors": [
+    1057338,
+    1584198,
+    793134
+   ],
+   "snow": 0.0,
+   "snow_color": 15922682,
+   "min_gap": 0.06,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  },
+  {
+   "id": "conifers",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "conifer",
+   "count": 0,
+   "seed": 9,
+   "min_radius": 5.5,
+   "max_radius": 17,
+   "size": 1.5,
+   "size_var": 0.55,
+   "width": 0.36,
+   "colors": [
+    1320223,
+    1781288,
+    990232
+   ],
+   "snow": 0.0,
+   "snow_color": 15922682,
+   "min_gap": 1.3,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  },
+  {
+   "id": "trees",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "tree",
+   "count": 0,
+   "seed": 13,
+   "min_radius": 5.0,
+   "max_radius": 19,
+   "size": 1.5,
+   "size_var": 0.45,
+   "width": 0.85,
+   "colors": [
+    2764595,
+    3422783,
+    2106408
+   ],
+   "snow": 0.0,
+   "snow_color": 15922682,
+   "min_gap": 1.5,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  },
+  {
+   "id": "palms",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "palm",
+   "count": 0,
+   "seed": 11,
+   "min_radius": 5.0,
+   "max_radius": 19,
+   "size": 1.9,
+   "size_var": 0.4,
+   "width": 0.36,
+   "colors": [
+    1846308,
+    2373164,
+    1384988
+   ],
+   "snow": 0.0,
+   "snow_color": 15922682,
+   "min_gap": 1.4,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  },
+  {
+   "id": "bushes",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "bush",
+   "count": 0,
+   "seed": 17,
+   "min_radius": 4.0,
+   "max_radius": 19,
+   "size": 0.5,
+   "size_var": 0.55,
+   "width": 1.6,
+   "colors": [
+    2765368,
+    3423556,
+    2106923
+   ],
+   "snow": 0.0,
+   "snow_color": 15922682,
+   "min_gap": 0.45,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  }
+ ],
+ "params": [
+  {
+   "id": "sun_az",
+   "label": "Direction",
+   "group": "Scene sun",
+   "min": -180,
+   "max": 180,
+   "unit": "\u00b0",
+   "default": -35,
+   "value": null,
+   "targets": [
+    {
+     "path": "sky/clouds/sun_azimuth",
+     "scale": 1.0,
+     "offset": 0.0
+    },
+    {
+     "path": "lights/sun/azimuth",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "sky",
+   "advanced": false
+  },
+  {
+   "id": "sun_el",
+   "label": "Height",
+   "group": "Scene sun",
+   "min": 5,
+   "max": 85,
+   "unit": "\u00b0",
+   "default": 9,
+   "value": null,
+   "targets": [
+    {
+     "path": "sky/clouds/sun_elevation",
+     "scale": 1.0,
+     "offset": 0.0
+    },
+    {
+     "path": "lights/sun/elevation",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "sky",
+   "advanced": false
+  },
+  {
+   "id": "relief_on",
+   "label": "Relief",
+   "group": "Relief",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 1,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/enabled",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Off",
+    "On"
+   ],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_shape",
+   "label": "Relief shape",
+   "group": "Relief",
+   "min": 0,
+   "max": 2,
+   "unit": null,
+   "default": 0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/shape",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Valley",
+    "Ring range",
+    "C-shaped range"
+   ],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_height",
+   "label": "Height",
+   "group": "Relief",
+   "min": 3,
+   "max": 30,
+   "unit": "r",
+   "default": 12.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/depth",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_distance",
+   "label": "Distance (valley: half width, range: radius)",
+   "group": "Relief",
+   "min": 1,
+   "max": 24,
+   "unit": "r",
+   "default": 11.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/floor_width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_slope",
+   "label": "Wall slope",
+   "group": "Relief",
+   "min": 2,
+   "max": 18,
+   "unit": "r",
+   "default": 9.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/slope_width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_meander",
+   "label": "Meander",
+   "group": "Relief",
+   "min": 0,
+   "max": 8,
+   "unit": "r",
+   "default": 6.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/meander",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_opening",
+   "label": "C opening",
+   "group": "Relief",
+   "min": 20,
+   "max": 300,
+   "unit": "\u00b0",
+   "default": 110,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/opening",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "relief_shape",
+    "any_of": [
+     2.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_opening_dir",
+   "label": "C orientation",
+   "group": "Relief",
+   "min": -180,
+   "max": 180,
+   "unit": "\u00b0",
+   "default": 0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/opening_dir",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "relief_shape",
+    "any_of": [
+     2.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_crest",
+   "label": "Ridge width (ranges)",
+   "group": "Relief",
+   "min": 0,
+   "max": 10,
+   "unit": "r",
+   "default": 3.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/crest",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "relief_shape",
+    "any_of": [
+     1.0,
+     2.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_roughness",
+   "label": "Roughness",
+   "group": "Relief",
+   "min": 0,
+   "max": 4,
+   "unit": null,
+   "default": 1.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/roughness",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_steps",
+   "label": "Ledges",
+   "group": "Relief",
+   "min": 2,
+   "max": 14,
+   "unit": null,
+   "default": 11.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/steps",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_warp",
+   "label": "Warp (less repetitive)",
+   "group": "Relief",
+   "min": 0,
+   "max": 6,
+   "unit": "r",
+   "default": 2.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/warp",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_ridge",
+   "label": "Sharp ridges",
+   "group": "Relief",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/ridge",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_terracing",
+   "label": "Terraces",
+   "group": "Relief",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.35,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/terracing",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "cascade_on",
+   "label": "Icefall",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 1,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/enabled",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Hidden",
+    "Shown"
+   ],
+   "show_when": {
+    "param": "relief_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_angle",
+   "label": "Position (angle around the model)",
+   "group": "Waterfall",
+   "min": -180,
+   "max": 360,
+   "unit": "\u00b0",
+   "default": 118,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/angle",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_top",
+   "label": "Starting height",
+   "group": "Waterfall",
+   "min": 0.2,
+   "max": 1,
+   "unit": null,
+   "default": 0.9,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/top",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_width",
+   "label": "Width",
+   "group": "Waterfall",
+   "min": 0.1,
+   "max": 3,
+   "unit": "r",
+   "default": 1.1,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_foam",
+   "label": "Foam",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.35,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/foam",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_flow",
+   "label": "Flow (scroll it)",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 60,
+   "unit": null,
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/flow",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_pool",
+   "label": "Foam pool",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 3,
+   "unit": "r",
+   "default": 0.7,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/pool",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "cascade_length",
+   "label": "Length (0 = to the bottom)",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 80,
+   "unit": "r",
+   "default": 7.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/length",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade_variation",
+   "label": "Blue / black variations",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 1.5,
+   "unit": null,
+   "default": 1.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/variation",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "cascade_color",
+   "label": "Water colour",
+   "group": "Waterfall",
+   "min": 0,
+   "max": 16777215,
+   "unit": null,
+   "default": 134170,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade/color",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true,
+   "color": true
+  },
+  {
+   "id": "cascade2_on",
+   "label": "Second waterfall",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 1,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/enabled",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Hidden",
+    "Shown"
+   ],
+   "show_when": {
+    "param": "relief_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_angle",
+   "label": "Position (angle around the model)",
+   "group": "Waterfall 2",
+   "min": -180,
+   "max": 360,
+   "unit": "\u00b0",
+   "default": 300,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/angle",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_top",
+   "label": "Starting height",
+   "group": "Waterfall 2",
+   "min": 0.2,
+   "max": 1,
+   "unit": null,
+   "default": 0.85,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/top",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_width",
+   "label": "Width",
+   "group": "Waterfall 2",
+   "min": 0.1,
+   "max": 3,
+   "unit": "r",
+   "default": 0.8,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_foam",
+   "label": "Foam",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.3,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/foam",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_flow",
+   "label": "Flow (scroll it)",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 60,
+   "unit": null,
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/flow",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_pool",
+   "label": "Foam pool",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 3,
+   "unit": "r",
+   "default": 0.8,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/pool",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "cascade2_length",
+   "label": "Length (0 = to the bottom)",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 80,
+   "unit": "r",
+   "default": 15.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/length",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "cascade2_variation",
+   "label": "Blue / black variations",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 1.5,
+   "unit": null,
+   "default": 1.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/variation",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "cascade2_color",
+   "label": "Water colour",
+   "group": "Waterfall 2",
+   "min": 0,
+   "max": 16777215,
+   "unit": null,
+   "default": 134170,
+   "value": null,
+   "targets": [
+    {
+     "path": "waterfalls/cascade2/color",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "cascade2_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true,
+   "color": true
+  },
+  {
+   "id": "trail_on",
+   "label": "Path",
+   "group": "Path",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 1,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/enabled",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Hidden",
+    "Shown"
+   ],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_start",
+   "label": "Start",
+   "group": "Path",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/from_model",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Crosses",
+    "From the model"
+   ],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_angle",
+   "label": "Direction (angle)",
+   "group": "Path",
+   "min": -180,
+   "max": 180,
+   "unit": "\u00b0",
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/angle",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_width",
+   "label": "Width",
+   "group": "Path",
+   "min": 0.4,
+   "max": 5,
+   "unit": "r",
+   "default": 1.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_meander",
+   "label": "Meander",
+   "group": "Path",
+   "min": 0,
+   "max": 14,
+   "unit": "r",
+   "default": 3.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/meander",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_length",
+   "label": "Length",
+   "group": "Path",
+   "min": 10,
+   "max": 90,
+   "unit": "r",
+   "default": 65.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/length",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_level",
+   "label": "Levelling of the ground under the path",
+   "group": "Path",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/level",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_gravel",
+   "label": "Path gravel: density",
+   "group": "Path",
+   "min": 0,
+   "max": 3000,
+   "unit": null,
+   "default": 800,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/trail_gravel/count",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "trail_wave",
+   "label": "Length of a bend",
+   "group": "Path",
+   "min": 4,
+   "max": 40,
+   "unit": "r",
+   "default": 14.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/wave",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "trail_rough",
+   "label": "Edge unevenness",
+   "group": "Path",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.2,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/rough",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "trail_shoulder",
+   "label": "Banks (joining the relief)",
+   "group": "Path",
+   "min": 0.2,
+   "max": 6,
+   "unit": "r",
+   "default": 0.2,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/shoulder",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "trail_moss",
+   "label": "Moss on the edges",
+   "group": "Path",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/moss",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "trail_clear",
+   "label": "Margin without vegetation",
+   "group": "Path",
+   "min": 0,
+   "max": 4,
+   "unit": "r",
+   "default": 0.6,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/trail/clear",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "trail_on",
+    "any_of": [
+     1.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  }
+ ],
+ "waterfalls": [
+  {
+   "id": "cascade",
+   "enabled": true,
+   "angle": 118,
+   "top": 0.9,
+   "width": 1.1,
+   "foam": 0.35,
+   "flow": 0.0,
+   "pool": 0.7,
+   "variation": 1.0,
+   "length": 7.0,
+   "color": 134170,
+   "seed": 3
+  },
+  {
+   "id": "cascade2",
+   "enabled": true,
+   "angle": 300,
+   "top": 0.85,
+   "width": 0.8,
+   "foam": 0.3,
+   "flow": 0.0,
+   "pool": 0.8,
+   "variation": 1.0,
+   "length": 15.0,
+   "color": 134170,
+   "seed": 9
+  }
+ ],
+ "cavern": null
+}

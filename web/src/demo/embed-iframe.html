@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="stylesheet" href="assets/app.css">
+<title>Tessera viewer - embed in an iframe</title>
+<style>
+  main.embed { flex: 1; min-height: 0; display: flex; }
+  .embed aside { width: 300px; overflow: auto; padding: 12px 16px; gap: 6px; }
+  .embed aside button { text-align: left; }
+  .embed aside label { display: flex; gap: 8px; align-items: center; }
+  .embed .frame { flex: 1; min-width: 0; position: relative; }
+  .embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #log { font-size: 11px; color: var(--muted); white-space: pre-wrap; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<header></header>
+<!-- The page that hosts ../embed.html in an <iframe> and drives it with postMessage (protocol: embed.js).
+     URL parameters: ?model= (a model of web/demo/models/), ?origin=1 (restrict the iframe to this page). -->
+<main class="embed">
+  <aside>
+    <strong>Iframe</strong>
+    <select id="model"></select>
+    <label><input type="checkbox" id="restrict"> <span>restrict with <code>?origin=</code> (this page)</span></label>
+    <label><input type="checkbox" id="wrong"> <span>restrict to another origin: commands must get no answer</span></label>
+    <button id="reload">Reload the iframe</button>
+    <strong style="margin-top:10px">postMessage</strong>
+    <button data-cmd="play">play</button>
+    <button data-cmd="pause">pause</button>
+    <button data-cmd="seek" data-args="[0]">seek 0</button>
+    <button data-cmd="setStage" data-args='["plateau"]'>stage: plateau</button>
+    <button data-cmd="setStage" data-args='["none"]'>stage: none</button>
+    <button data-cmd="addShotCamera">add shot camera</button>
+    <button data-cmd="lookThrough" data-args="[0]">look through camera 1</button>
+    <button data-cmd="lookThrough" data-args="[-1]">back to the view</button>
+    <button data-cmd="setSplit" data-args="[true]">split on</button>
+    <button data-cmd="setSplit" data-args="[false]">split off</button>
+    <button data-cmd="setStep" data-args="[3]">step 3</button>
+    <button data-cmd="setEdges" data-args="[false]">edges off</button>
+    <button data-cmd="setEdges" data-args="[true]">edges on</button>
+    <button data-cmd="setLook" data-args='["clay"]'>look: clay</button>
+    <button data-cmd="setLook" data-args='["bfc"]'>look: BFC</button>
+    <button data-cmd="setLook" data-args='["facets"]'>look: facets</button>
+    <button data-cmd="setLook" data-args='["color"]'>look: colour</button>
+    <button data-cmd="setClayColor" data-args='["#7aa6d6"]'>clay colour: blue</button>
+    <button data-cmd="getState">get state</button>
+    <button data-cmd="getParts">get parts</button>
+    <button data-cmd="updateShotCamera" data-args='[0, {"fov": 20}]'>camera 1: fov 20</button>
+    <button data-cmd="capture">capture (Blob, link below)</button>
+    <button data-cmd="download">download the picture</button>
+    <div id="saved"></div>
+    <button data-cmd="getCamera">get camera</button>
+    <button data-cmd="stagePresets">stage presets</button>
+    <button data-cmd="nope">unknown command (must fail)</button>
+    <pre id="log"></pre>
+  </aside>
+  <div class="frame"><iframe id="f" allow="fullscreen"></iframe></div>
+</main>
+<script type="module">
+  import { isModel, models, topbar } from './js/common.js';
+  topbar('Embed');
+  const params = new URLSearchParams(location.search);
+  const frame = document.getElementById('f'), log = document.getElementById('log');
+  const select = document.getElementById('model'), restrict = document.getElementById('restrict'), wrong = document.getElementById('wrong');
+  const files = (await models()).filter(isModel).map((f) => `models/${f.name}`);
+  select.replaceChildren(...files.map((f) => Object.assign(document.createElement('option'), { value: f, textContent: f.replace('models/', '') })));
+  select.value = params.get('model') ?? files[0] ?? '';
+  restrict.checked = params.has('origin');
+  const say = (t) => { log.textContent = `${t}\n${log.textContent}`.slice(0, 3000); };
+  const absolute = (path) => new URL(path, location.href).href;
+
+  function load() {
+    const q = new URLSearchParams({ src: absolute(select.value), ldraw: absolute('ldraw'), manifest: absolute('ldraw-files.txt') });
+    if (wrong.checked) q.set('origin', 'https://example.invalid');
+    else if (restrict.checked) q.set('origin', location.origin);
+    frame.src = absolute(`../embed.html?${q}`);
+    say(`iframe: ${q.get('origin') ? `origin ${q.get('origin')}` : 'no origin restriction'}`);
+  }
+  select.onchange = restrict.onchange = wrong.onchange = document.getElementById('reload').onclick = load;
+  if (select.value) load(); else say('No model in web/demo/models/');
+
+  let n = 0;
+  document.querySelectorAll('button[data-cmd]').forEach((b) => b.onclick = () => {
+    const id = ++n, sent = `${b.dataset.cmd} ${b.dataset.args ?? ''}`;
+    frame.contentWindow.postMessage({ tessera: 1, id, cmd: b.dataset.cmd, args: JSON.parse(b.dataset.args ?? '[]') }, '*');
+    say(`> #${id} ${sent}`);
+    // an iframe that refuses us (wrong origin) never answers
+    setTimeout(() => { if (!answered.has(id)) say(`  #${id} no answer after 2 s`); }, 2000);
+  });
+  const answered = new Set();
+  window.addEventListener('message', (e) => {
+    if (e.source !== frame.contentWindow || e.data?.tessera !== 1) return;
+    const m = e.data;
+    if (m.event === 'time') return; // about ten a second while playing
+    if (m.id) answered.add(m.id);
+    if (m.ok && m.result instanceof Blob) {
+      // a picture comes back as a Blob: offer it as a link
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(m.result), download: 'tessera-capture.png', className: 'button', textContent: `Save the picture (${Math.round(m.result.size / 1024)} KB)` });
+      document.getElementById('saved').replaceChildren(link);
+      say(`< #${m.id} Blob ${m.result.type}`);
+      return;
+    }
+    say(m.event ? `< event ${m.event} ${JSON.stringify(m.detail)}` : `< #${m.id} ${m.ok ? JSON.stringify(m.result) : 'ERROR ' + m.error}`);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "model": "42131 - main.ldr",
+  "stage": {
+    "exposure": 1.0,
+    "lighting": [
+      {
+        "id": "sky",
+        "kind": {
+          "hemisphere": {
+            "ground_color": 11898982
+          }
+        },
+        "color": 12376063,
+        "intensity": 0.5,
+        "enabled": true,
+        "cast_shadow": false,
+        "space": "model"
+      },
+      {
+        "id": "sun",
+        "kind": {
+          "directional": {
+            "azimuth": 35.0,
+            "elevation": 42.0
+          }
+        },
+        "color": 16773336,
+        "intensity": 2.5,
+        "enabled": true,
+        "cast_shadow": true,
+        "space": "model"
+      }
+    ],
+    "sky": {
+      "clouds": {
+        "sun_azimuth": 35.0,
+        "sun_elevation": 42.0,
+        "coverage": 0.38,
+        "cloud_scale": 0.85,
+        "zenith": 2386134,
+        "horizon": 11457264,
+        "sun_color": 16773590,
+        "ground": 10129278,
+        "haze": 0.35,
+        "sun_size": 1.0,
+        "sun_glow": 1.0
+      }
+    },
+    "ground": {
+      "shape": "disc",
+      "size": 40.0,
+      "relief": 0.5,
+      "relief_scale": 3.5,
+      "edge_fade": 0.35,
+      "variation": 0.5,
+      "texture": {
+        "procedural": "dirt",
+        "color": 12618322,
+        "tile_size": 420.0,
+        "bump": 1.6,
+        "roughness": 0.96,
+        "metalness": 0.0,
+        "anti_tiling": true
+      },
+      "rocks": {
+        "count": 70,
+        "size": 0.09,
+        "color": 9074016,
+        "min_radius": null,
+        "max_radius": null
+      },
+      "seed": 1,
+      "flat_radius": null,
+      "horizon": false,
+      "fog": null,
+      "water": null,
+      "glow": 0.0,
+      "trail": null,
+      "reflection": 0.0,
+      "reflection_blur": 1.0,
+      "style": null,
+      "ao": 0.0,
+      "self_shadow": 0.0
+    },
+    "walls": [],
+    "platform": null,
+    "solids": [],
+    "smooth_normals": true,
+    "environment_intensity": 0.65,
+    "scatter": [],
+    "cavern": null,
+    "waterfalls": [],
+    "params": []
+  },
+  "stage_enabled": true,
+  "preset": "desert",
+  "cameras": [
+    {
+      "id": "cam1",
+      "name": "Cam 1",
+      "position": [
+        0.9823244267764747,
+        0.33183362733285204,
+        -1.0899616636640912
+      ],
+      "target": [
+        0.03675524815151191,
+        -0.1502913498929342,
+        0.06281738552130055
+      ],
+      "fov": 55.0,
+      "space": "model",
+      "dof": null,
+      "locked": false
+    },
+    {
+      "id": "cam2",
+      "name": "Cam 2",
+      "position": [
+        -0.695651126424605,
+        0.34769798615745434,
+        0.5567672442587785
+      ],
+      "target": [
+        0.19287651920175344,
+        0.05838206051361028,
+        0.16279551061057743
+      ],
+      "fov": 55.0,
+      "space": "model",
+      "dof": null,
+      "locked": false
+    }
+  ],
+  "output": [
+    1920,
+    1080
+  ],
+  "timeline": {
+    "duration": 10.0,
+    "fps": 30.0,
+    "tracks": [
+      {
+        "path": "cameras/cam1/position/0",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 0.7652754631859153,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/position/1",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 0.47296207839640303,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/position/2",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 1.1276923767218687,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/orbit/yaw",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 36.06057453444552,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": 140.6396192374105,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/orbit/pitch",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 22.900410220927785,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": 17.91926937245337,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/orbit/distance",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 1.4328800670232646,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": 1.566985992748891,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/target/0",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 0.03675524815151191,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": 0.03675524815151191,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/target/1",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": -0.1502913498929342,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": -0.1502913498929342,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/target/2",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 0.06281738552130055,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": 0.06281738552130055,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam1/fov",
+        "keys": [
+          {
+            "t": 0.0,
+            "value": 45.0,
+            "easing": "smooth"
+          },
+          {
+            "t": 3.0,
+            "value": 55.0,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam2/target/0",
+        "keys": [
+          {
+            "t": 3.0,
+            "value": -0.4739827751272465,
+            "easing": "smooth"
+          },
+          {
+            "t": 4.033333333333333,
+            "value": 0.19287651920175344,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam2/target/1",
+        "keys": [
+          {
+            "t": 3.0,
+            "value": -0.06332203655584928,
+            "easing": "smooth"
+          },
+          {
+            "t": 4.033333333333333,
+            "value": 0.05838206051361028,
+            "easing": "smooth"
+          }
+        ]
+      },
+      {
+        "path": "cameras/cam2/target/2",
+        "keys": [
+          {
+            "t": 3.0,
+            "value": -0.3434132102536028,
+            "easing": "smooth"
+          },
+          {
+            "t": 4.033333333333333,
+            "value": 0.16279551061057743,
+            "easing": "smooth"
+          }
+        ]
+      }
+    ],
+    "cuts": [
+      {
+        "t": 0.013294956140350877,
+        "camera": "cam1"
+      },
+      {
+        "t": 3.024499725877193,
+        "camera": "cam2"
+      }
+    ],
+    "links": [],
+    "formulas": [],
+    "muted": []
+  },
+  "assembly": {
+    "mode": "assemblies",
+    "scatter": "explode",
+    "order": "steps",
+    "unit": "parts"
+  }
+}

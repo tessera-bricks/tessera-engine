@@ -1,0 +1,76 @@
+{
+ "theme": "desert-arctic",
+ "images": 1,
+ "overall": [
+  [
+   "#c8cbd1",
+   0.186
+  ],
+  [
+   "#c7b8bf",
+   0.171
+  ],
+  [
+   "#6a94ba",
+   0.161
+  ],
+  [
+   "#4e7ca6",
+   0.142
+  ],
+  [
+   "#588bb3",
+   0.117
+  ],
+  [
+   "#366088",
+   0.102
+  ],
+  [
+   "#8aa4c2",
+   0.081
+  ],
+  [
+   "#babec9",
+   0.039
+  ]
+ ],
+ "sky": [
+  [
+   "#c5c3c9",
+   0.381
+  ],
+  [
+   "#c7cdd4",
+   0.313
+  ],
+  [
+   "#c6c8ce",
+   0.259
+  ],
+  [
+   "#a9acb9",
+   0.047
+  ]
+ ],
+ "ground": [
+  [
+   "#6999bd",
+   0.324
+  ],
+  [
+   "#5a8fb5",
+   0.25
+  ],
+  [
+   "#4981a9",
+   0.229
+  ],
+  [
+   "#8eadc8",
+   0.197
+  ]
+ ],
+ "mean_luminance": 0.618,
+ "note": "colours only; extracted from local reference images that are not committed"
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/tessera-favicon-32.png">
+<link rel="apple-touch-icon" href="assets/tessera-favicon-180.png">
+<link rel="stylesheet" href="assets/app.css">
+<title>Tessera viewer - demo</title>
+<style>
+  main { width: 100%; max-width: 640px; margin: 0 auto; padding: 48px 16px; }
+  h1 { margin: 0; font-size: 22px; }
+  .card { display: flex; align-items: center; gap: 8px; padding: 10px 18px; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .card div { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .card small { display: block; font-weight: 400; color: var(--muted); }
+</style>
+</head>
+<body>
+<header></header>
+<main>
+  <h1>Models</h1>
+  <p class="muted">Files in web/demo/models/</p>
+  <div id="models"><p class="muted">None: put .mpd, .ldr or .tsra files in web/demo/models/.</p></div>
+  <p style="margin: 32px 0 8px; font-weight: 600">Other pages</p>
+  <p class="row"><a class="button" href="stages.html">Stages</a><a class="button" href="two-viewers.html">Two viewers</a><a class="button" href="embed-iframe.html">Embed in an iframe</a></p>
+</main>
+<script type="module">
+  import { el, isModel, models, topbar } from './js/common.js';
+  topbar('Home');
+  const files = (await models()).filter(isModel);
+  if (files.length) document.getElementById('models').replaceChildren(...files.map((f) => {
+    const query = `?model=${encodeURIComponent(`models/${f.name}`)}`;
+    return el('div', { className: 'card' }, el('div', {}, f.name, el('small', { textContent: f.ext === 'tsra' ? 'archive' : 'model' })),
+      el('a', { className: 'button primary', textContent: 'Viewer', href: `viewer.html${query}` }));
+  }));
+</script>
+</body>
+</html>

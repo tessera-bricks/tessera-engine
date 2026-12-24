@@ -1,0 +1,106 @@
+# Builds the browser viewer (wasm + <tessera-viewer>) and packs it as `@tessera/viewer`.
+#   - every pull request and manual run: build, tests, `npm pack`; the tarball is kept as an artifact
+#   - a tag `viewer-vX.Y.Z` (must match web/package.json): the same, then npm publish and a GitHub release
+#
+# Secrets: TESSERA_REPOS_TOKEN (read access to tessera-bricks/tessera-core: the crates depend on it by a relative path,
+# so it is checked out next to this repository) and NPM_TOKEN (publish rights on the @tessera scope).
+name: viewer-package
+
+on:
+  pull_request:
+    paths: ['crates/**', 'web/**', 'Cargo.*', '.github/workflows/viewer-package.yml']
+  push:
+    tags: ['viewer-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # the path dependencies are `../../../tessera-core/...`: both repositories side by side
+      - uses: actions/checkout@v4
+        with: { path: tessera-engine }
+      - uses: actions/checkout@v4
+        with:
+          repository: tessera-bricks/tessera-core
+          path: tessera-core
+          token: ${{ secrets.TESSERA_REPOS_TOKEN }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: tessera-engine }
+
+      # wasm-bindgen-cli must be the version of the crate (Cargo.lock)
+      - name: Read the wasm-bindgen version
+        id: wb
+        working-directory: tessera-engine
+        run: echo "version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: wb-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-${{ steps.wb.outputs.version }}
+      - if: steps.wb-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version "${{ steps.wb.outputs.version }}" --locked
+      - name: wasm-opt
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+
+      # the viewer must never pull in the UI of the studio
+      - name: The viewer has no egui or winit
+        working-directory: tessera-engine
+        run: |
+          if cargo tree -p tessera-web --target wasm32-unknown-unknown | grep -E 'egui|winit'; then
+            echo "tessera-web must not depend on egui or winit" >&2; exit 1
+          fi
+
+      - name: Build web/dist (the package root)
+        working-directory: tessera-engine
+        run: sh web/build.sh --no-ldraw
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tests of the element
+        working-directory: tessera-engine/web
+        run: node --test test/*.test.mjs
+
+      - name: The tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/viewer-v')
+        working-directory: tessera-engine/web/dist
+        run: |
+          want="${GITHUB_REF_NAME#viewer-v}"
+          have="$(node -p "require('./package.json').version")"
+          [ "$want" = "$have" ] || { echo "tag $GITHUB_REF_NAME but package.json says $have" >&2; exit 1; }
+
+      - name: Pack
+        working-directory: tessera-engine/web/dist
+        run: npm pack --pack-destination "$RUNNER_TEMP/pack" && ls -l "$RUNNER_TEMP/pack"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessera-viewer-package
+          path: ${{ runner.temp }}/pack/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/viewer-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the GitHub release
+      id-token: write   # npm provenance
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: tessera-viewer-package, path: pack }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: 'https://registry.npmjs.org' }
+      - name: npm publish
+        run: npm publish pack/*.tgz --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: pack/*.tgz
+          generate_release_notes: true

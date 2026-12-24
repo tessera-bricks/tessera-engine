@@ -1,0 +1,962 @@
+{
+ "exposure": 0.955,
+ "lighting": [
+  {
+   "id": "sky",
+   "kind": {
+    "hemisphere": {
+     "ground_color": 10467532
+    }
+   },
+   "color": 12901104,
+   "intensity": 0.51,
+   "enabled": true,
+   "cast_shadow": false,
+   "space": "model"
+  },
+  {
+   "id": "sun",
+   "kind": {
+    "directional": {
+     "azimuth": 25,
+     "elevation": 24
+    }
+   },
+   "color": 16773344,
+   "intensity": 2.31,
+   "enabled": true,
+   "cast_shadow": true,
+   "space": "model"
+  }
+ ],
+ "sky": {
+  "clouds": {
+   "sun_azimuth": 25,
+   "sun_elevation": 24,
+   "coverage": 0.475,
+   "cloud_scale": 0.98,
+   "zenith": 7183302,
+   "horizon": 13885416,
+   "sun_color": 16773856,
+   "ground": 11123915,
+   "haze": 0.249,
+   "sun_size": 1.0,
+   "sun_glow": 0.7
+  }
+ },
+ "ground": {
+  "style": {
+   "canyon": {
+    "strata": [
+     13623532,
+     11127264,
+     9287896,
+     14412275,
+     10273501,
+     7250892
+    ],
+    "floor_color": 10274014,
+    "dust_color": 15003896,
+    "depth": 0.9,
+    "floor_width": 10.0,
+    "slope_width": 7.0,
+    "meander": 3.0,
+    "steps": 6,
+    "bench": 0.5,
+    "strata_height": 0.3,
+    "gain": 0.85,
+    "roughness": 0.5,
+    "shape": 1,
+    "opening": 110,
+    "opening_dir": 0,
+    "crest": 3.0,
+    "warp": 1.8,
+    "ridge": 0.35,
+    "terracing": 0.5
+   }
+  },
+  "fog": {
+   "start": 0.45,
+   "end": 0.92,
+   "density": 1.0,
+   "color": 12899552,
+   "relative": true
+  },
+  "water": {
+   "level": 0.12,
+   "color": 604756,
+   "roughness": 0.12,
+   "hole": 0.0,
+   "variation": 0.9,
+   "wave_height": 0.1,
+   "wave_scale": 4.0,
+   "wave_phase": 0.0,
+   "calm": 4.0,
+   "foam": 0.8,
+   "shore_foam": 0.06,
+   "seabed": 0.6
+  },
+  "trail": null,
+  "glow": 0.0,
+  "ao": 0.8,
+  "self_shadow": 0.7,
+  "shape": "disc",
+  "size": 40,
+  "relief": 0.0,
+  "relief_scale": 3.0,
+  "edge_fade": 0.0,
+  "variation": 0.0,
+  "texture": {
+   "procedural": null,
+   "color": 16777215,
+   "tile_size": 1100,
+   "bump": 0.1,
+   "roughness": 0.55,
+   "metalness": 0.0,
+   "anti_tiling": false
+  },
+  "rocks": null,
+  "seed": 11,
+  "flat_radius": 1.6,
+  "horizon": true,
+  "reflection": 0.0,
+  "reflection_blur": 1.0
+ },
+ "walls": [],
+ "platform": null,
+ "solids": [],
+ "smooth_normals": true,
+ "environment_intensity": 0.75,
+ "scatter": [
+  {
+   "id": "blocks",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": false,
+   "kind": "boulder",
+   "count": 70,
+   "seed": 9,
+   "min_radius": 3.0,
+   "max_radius": 28.0,
+   "size": 0.5,
+   "size_var": 0.8,
+   "width": 0.36,
+   "colors": [
+    10467272,
+    12176859,
+    9086650,
+    13162724
+   ],
+   "snow": 0.8,
+   "snow_color": 16777215,
+   "min_gap": 0.6,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  },
+  {
+   "id": "icebergs",
+   "keep_off_trail": true,
+   "on_trail": false,
+   "on_water": true,
+   "kind": "boulder",
+   "count": 10,
+   "seed": 13,
+   "min_radius": 7.0,
+   "max_radius": 34.0,
+   "size": 1.3,
+   "size_var": 0.7,
+   "width": 0.36,
+   "colors": [
+    9414326,
+    11124170,
+    8230310,
+    12110292
+   ],
+   "snow": 0.9,
+   "snow_color": 16777215,
+   "min_gap": 3.0,
+   "stretch": 1.0,
+   "flat": 1.0,
+   "heading": 0.0,
+   "heading_var": 1.0,
+   "tilt": 0.0,
+   "tint": 16777215
+  }
+ ],
+ "params": [
+  {
+   "id": "sun_az",
+   "label": "Direction",
+   "group": "Scene sun",
+   "min": -180,
+   "max": 180,
+   "unit": "\u00b0",
+   "default": 25,
+   "value": null,
+   "targets": [
+    {
+     "path": "sky/clouds/sun_azimuth",
+     "scale": 1.0,
+     "offset": 0.0
+    },
+    {
+     "path": "lights/sun/azimuth",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "sky",
+   "advanced": false
+  },
+  {
+   "id": "sun_el",
+   "label": "Height",
+   "group": "Scene sun",
+   "min": 5,
+   "max": 85,
+   "unit": "\u00b0",
+   "default": 24,
+   "value": null,
+   "targets": [
+    {
+     "path": "sky/clouds/sun_elevation",
+     "scale": 1.0,
+     "offset": 0.0
+    },
+    {
+     "path": "lights/sun/elevation",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "sky",
+   "advanced": false
+  },
+  {
+   "id": "relief_on",
+   "label": "Relief",
+   "group": "Relief",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 1,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/enabled",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Off",
+    "On"
+   ],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_height",
+   "label": "Ice height (0 = open sea)",
+   "group": "Relief",
+   "min": 0,
+   "max": 8,
+   "unit": "r",
+   "default": 0.9,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/depth",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_shape",
+   "label": "Pack ice shape",
+   "group": "Relief",
+   "min": 0,
+   "max": 2,
+   "unit": null,
+   "default": 1,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/shape",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [
+    "Strait",
+    "Atoll",
+    "Bay"
+   ],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_distance",
+   "label": "Channel / lagoon: size",
+   "group": "Relief",
+   "min": 1,
+   "max": 24,
+   "unit": "r",
+   "default": 10.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/floor_width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_slope",
+   "label": "Pack ice width (slope)",
+   "group": "Relief",
+   "min": 2,
+   "max": 18,
+   "unit": "r",
+   "default": 7.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/slope_width",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_meander",
+   "label": "Meander",
+   "group": "Relief",
+   "min": 0,
+   "max": 8,
+   "unit": "r",
+   "default": 3.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/meander",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "relief_opening",
+   "label": "C opening",
+   "group": "Relief",
+   "min": 20,
+   "max": 300,
+   "unit": "\u00b0",
+   "default": 110,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/opening",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "relief_shape",
+    "any_of": [
+     2.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_opening_dir",
+   "label": "C orientation",
+   "group": "Relief",
+   "min": -180,
+   "max": 180,
+   "unit": "\u00b0",
+   "default": 0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/opening_dir",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "relief_shape",
+    "any_of": [
+     2.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_crest",
+   "label": "Ridge width",
+   "group": "Relief",
+   "min": 0,
+   "max": 10,
+   "unit": "r",
+   "default": 3.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/crest",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": {
+    "param": "relief_shape",
+    "any_of": [
+     1.0,
+     2.0
+    ]
+   },
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_warp",
+   "label": "Warp (less regular coasts)",
+   "group": "Relief",
+   "min": 0,
+   "max": 6,
+   "unit": "r",
+   "default": 1.8,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/warp",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_roughness",
+   "label": "Ice: unevenness",
+   "group": "Relief",
+   "min": 0,
+   "max": 4,
+   "unit": null,
+   "default": 0.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/roughness",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_ridge",
+   "label": "Ice: sharp ridges",
+   "group": "Relief",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.35,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/ridge",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "relief_terracing",
+   "label": "Ice: terraces (cliffs)",
+   "group": "Relief",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/style/terracing",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "water_level",
+   "label": "Draught (water level against the base of the model)",
+   "group": "Water",
+   "min": -0.3,
+   "max": 1.0,
+   "unit": "r",
+   "default": 0.12,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/level",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "water_seabed",
+   "label": "Sea bed (depth below the base of the model)",
+   "group": "Water",
+   "min": 0.1,
+   "max": 3.0,
+   "unit": "r",
+   "default": 0.6,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/seabed",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "blocks_count",
+   "label": "Ice blocks: density",
+   "group": "Blocks and icebergs",
+   "min": 0,
+   "max": 250,
+   "unit": null,
+   "default": 70,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/blocks/count",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "blocks_size",
+   "label": "Ice blocks: size",
+   "group": "Blocks and icebergs",
+   "min": 0.1,
+   "max": 3,
+   "unit": "r",
+   "default": 0.5,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/blocks/size",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "blocks_inner",
+   "label": "Ice blocks: inner radius",
+   "group": "Blocks and icebergs",
+   "min": 1,
+   "max": 30,
+   "unit": "r",
+   "default": 3.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/blocks/min_radius",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "blocks_outer",
+   "label": "Ice blocks: outer radius",
+   "group": "Blocks and icebergs",
+   "min": 4,
+   "max": 45,
+   "unit": "r",
+   "default": 28.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/blocks/max_radius",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "bergs_count",
+   "label": "Icebergs: count",
+   "group": "Blocks and icebergs",
+   "min": 0,
+   "max": 60,
+   "unit": null,
+   "default": 10,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/icebergs/count",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "bergs_size",
+   "label": "Icebergs: size",
+   "group": "Blocks and icebergs",
+   "min": 0.3,
+   "max": 6,
+   "unit": "r",
+   "default": 1.3,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/icebergs/size",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "bergs_var",
+   "label": "Icebergs: size variation",
+   "group": "Blocks and icebergs",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.7,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/icebergs/size_var",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "bergs_inner",
+   "label": "Icebergs: inner radius",
+   "group": "Blocks and icebergs",
+   "min": 2,
+   "max": 40,
+   "unit": "r",
+   "default": 7.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/icebergs/min_radius",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "bergs_outer",
+   "label": "Icebergs: outer radius",
+   "group": "Blocks and icebergs",
+   "min": 6,
+   "max": 60,
+   "unit": "r",
+   "default": 34.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "scatter/icebergs/max_radius",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "water_variation",
+   "label": "Sea: blue / black shades",
+   "group": "Water",
+   "min": 0,
+   "max": 1.5,
+   "unit": null,
+   "default": 0.9,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/variation",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "water_wave_height",
+   "label": "Swell: height",
+   "group": "Water",
+   "min": 0,
+   "max": 0.6,
+   "unit": "r",
+   "default": 0.1,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/wave_height",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "water_wave_scale",
+   "label": "Swell: wave size",
+   "group": "Water",
+   "min": 0.8,
+   "max": 14,
+   "unit": "r",
+   "default": 4.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/wave_scale",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "water_wave_phase",
+   "label": "Swell: travel (animate it to move the sea)",
+   "group": "Water",
+   "min": 0,
+   "max": 60,
+   "unit": "r",
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/wave_phase",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "water_hole",
+   "label": "Dry zone under the model (0 = the model floats)",
+   "group": "Water",
+   "min": 0,
+   "max": 6,
+   "unit": "r",
+   "default": 0.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/hole",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  },
+  {
+   "id": "water_calm",
+   "label": "Calm zone (no swell) around the model",
+   "group": "Water",
+   "min": 0,
+   "max": 12,
+   "unit": "r",
+   "default": 4.0,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/calm",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "water_foam",
+   "label": "Foam on the crests",
+   "group": "Water",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.8,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/foam",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "water_shore_foam",
+   "label": "Foam on the shore: depth",
+   "group": "Water",
+   "min": 0,
+   "max": 0.4,
+   "unit": "r",
+   "default": 0.06,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/shore_foam",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": false
+  },
+  {
+   "id": "water_roughness",
+   "label": "Sea: gloss (0 = mirror)",
+   "group": "Water",
+   "min": 0,
+   "max": 1,
+   "unit": null,
+   "default": 0.12,
+   "value": null,
+   "targets": [
+    {
+     "path": "ground/water/roughness",
+     "scale": 1.0,
+     "offset": 0.0
+    }
+   ],
+   "options": [],
+   "show_when": null,
+   "tab": "ground",
+   "advanced": true
+  }
+ ],
+ "waterfalls": [],
+ "cavern": null
+}

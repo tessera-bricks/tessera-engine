@@ -1,0 +1,9 @@
+target/
+.DS_Store
+web/dist/
+*.tgz
+# Your own models for the demo, next to the tracked ones
+/web/src/demo/models/*
+!/web/src/demo/models/env.hdr
+!/web/src/demo/models/scene.json
+!/web/src/demo/models/42110_Range_Roger_Defender.tsra

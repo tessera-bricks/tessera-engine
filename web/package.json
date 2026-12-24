@@ -1,0 +1,41 @@
+{
+  "name": "@tessera/viewer",
+  "version": "0.1.0",
+  "description": "Tessera viewer: the <tessera-viewer> element, LDraw models in the browser (WebGPU, WebGL2 fallback)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Anthony Moutte",
+  "homepage": "https://tessera-bricks.github.io/",
+  "repository": { "type": "git", "url": "git+https://github.com/tessera-bricks/tessera-engine.git", "directory": "web" },
+  "keywords": ["ldraw", "lego", "webgpu", "webgl2", "wasm", "viewer", "web-component"],
+  "main": "./tessera-viewer.js",
+  "module": "./tessera-viewer.js",
+  "types": "./tessera-viewer.d.ts",
+  "exports": {
+    ".": { "types": "./tessera-viewer.d.ts", "default": "./tessera-viewer.js" },
+    "./debug": "./tessera-viewer-debug.js",
+    "./loader": "./ldraw-loader.js",
+    "./embed.html": "./embed.html",
+    "./embed.js": "./embed.js",
+    "./pkg/*": "./pkg/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": ["./tessera-viewer.js"],
+  "files": [
+    "tessera-viewer.js",
+    "tessera-viewer.d.ts",
+    "tessera-viewer-debug.js",
+    "ldraw-loader.js",
+    "loader.svg",
+    "embed.html",
+    "embed.js",
+    "ldraw-manifest.sh",
+    "pkg/"
+  ],
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "sh build.sh",
+    "test": "node --test test/*.test.mjs",
+    "pack:check": "npm pack --dry-run"
+  }
+}

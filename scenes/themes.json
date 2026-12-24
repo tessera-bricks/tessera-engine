@@ -1,0 +1,263 @@
+  {
+ "desert-dunes": {
+  "title": "Sand dune desert",
+  "group": "nature",
+  "queries": [
+   "sand dunes desert",
+   "sahara dunes sunset",
+   "namib dunes"
+  ]
+ },
+ "banquise": {
+  "title": "Arctic desert / pack ice",
+  "group": "nature",
+  "queries": [
+   "arctic ice field",
+   "pack ice polar",
+   "iceberg arctic sea"
+  ]
+ },
+ "vallee-montagneuse": {
+  "title": "Mountain valley",
+  "group": "nature",
+  "queries": [
+   "alpine valley mountains",
+   "mountain valley river",
+   "swiss alps valley"
+  ]
+ },
+ "jungle": {
+  "title": "Tropical forest / jungle",
+  "group": "nature",
+  "queries": [
+   "tropical rainforest",
+   "jungle canopy",
+   "rainforest river"
+  ]
+ },
+ "volcan": {
+  "title": "Volcano / lava field",
+  "group": "nature",
+  "queries": [
+   "volcano lava field",
+   "lava flow night",
+   "volcanic landscape iceland"
+  ]
+ },
+ "marecage": {
+  "title": "Swamp / bayou",
+  "group": "nature",
+  "queries": [
+   "bayou swamp cypress",
+   "swamp mist",
+   "louisiana bayou"
+  ]
+ },
+ "plage-tropicale": {
+  "title": "Tropical beach",
+  "group": "nature",
+  "queries": [
+   "tropical beach palm",
+   "tropical lagoon",
+   "white sand beach turquoise"
+  ]
+ },
+ "grotte": {
+  "title": "Cave / cavern",
+  "group": "nature",
+  "queries": [
+   "cave interior stalactites",
+   "limestone cave light",
+   "cavern underground"
+  ]
+ },
+ "ville-medievale": {
+  "title": "Medieval old town",
+  "group": "urbain",
+  "queries": [
+   "medieval old town street",
+   "medieval town half-timbered",
+   "old european town"
+  ]
+ },
+ "village-montagne": {
+  "title": "Mountain village",
+  "group": "urbain",
+  "queries": [
+   "alpine village chalet",
+   "mountain village snow",
+   "himalayan village"
+  ]
+ },
+ "quartier-industriel": {
+  "title": "Industrial district",
+  "group": "urbain",
+  "queries": [
+   "industrial district factories",
+   "industrial area chimneys",
+   "refinery dusk"
+  ]
+ },
+ "rue-abandonnee": {
+  "title": "Abandoned city street",
+  "group": "urbain",
+  "queries": [
+   "abandoned street city",
+   "derelict urban street",
+   "ghost town street"
+  ]
+ },
+ "place-village": {
+  "title": "Village square",
+  "group": "urbain",
+  "queries": [
+   "village square fountain",
+   "european village square",
+   "market square old town"
+  ]
+ },
+ "chateau": {
+  "title": "Castle / fortress",
+  "group": "urbain",
+  "queries": [
+   "medieval castle",
+   "fortress walls towers",
+   "castle on hill"
+  ]
+ },
+ "temple-antique": {
+  "title": "Ancient temple / ruins",
+  "group": "urbain",
+  "queries": [
+   "ancient temple ruins",
+   "greek temple columns",
+   "roman ruins"
+  ]
+ },
+ "port-maritime": {
+  "title": "Sea port / docks",
+  "group": "urbain",
+  "queries": [
+   "harbor docks cranes",
+   "container port",
+   "fishing harbor"
+  ]
+ },
+ "gare": {
+  "title": "Railway station",
+  "group": "urbain",
+  "queries": [
+   "railway station platform",
+   "train station hall",
+   "old train station"
+  ]
+ },
+ "rooftop": {
+  "title": "Rooftops",
+  "group": "urbain",
+  "queries": [
+   "city rooftops skyline",
+   "rooftop city dusk",
+   "rooftop view buildings"
+  ]
+ },
+ "hangar-automobile": {
+  "title": "Car hangar",
+  "group": "technique",
+  "queries": [
+   "car showroom interior",
+   "automotive garage hall",
+   "classic car warehouse"
+  ]
+ },
+ "hangar-aeronautique": {
+  "title": "Aircraft hangar",
+  "group": "technique",
+  "queries": [
+   "aircraft hangar interior",
+   "airplane hangar",
+   "aviation maintenance hangar"
+  ]
+ },
+ "hangar-spatial": {
+  "title": "Futuristic space hangar",
+  "group": "technique",
+  "queries": [
+   "rocket assembly building",
+   "spacecraft clean room",
+   "vehicle assembly building"
+  ]
+ },
+ "usine": {
+  "title": "Factory / industrial warehouse",
+  "group": "technique",
+  "queries": [
+   "factory interior",
+   "industrial warehouse interior",
+   "assembly line factory"
+  ]
+ },
+ "garage-mecanique": {
+  "title": "Repair garage",
+  "group": "technique",
+  "queries": [
+   "mechanic garage workshop",
+   "auto repair shop interior",
+   "workshop tools wall"
+  ]
+ },
+ "studio-photo": {
+  "title": "Photo studio / film set",
+  "group": "technique",
+  "queries": [
+   "photo studio lighting",
+   "film set studio",
+   "tv studio stage lights"
+  ]
+ },
+ "station-spatiale": {
+  "title": "Space station",
+  "group": "scifi",
+  "queries": [
+   "international space station",
+   "space station interior",
+   "orbital station earth"
+  ]
+ },
+ "base-militaire": {
+  "title": "Futuristic military base",
+  "group": "scifi",
+  "queries": [
+   "military base aerial",
+   "futuristic military base concept",
+   "airbase night"
+  ]
+ },
+ "laboratoire": {
+  "title": "Secret laboratory",
+  "group": "scifi",
+  "queries": [
+   "laboratory interior",
+   "research lab equipment",
+   "underground bunker lab"
+  ]
+ },
+ "vallee-fantastique": {
+  "title": "Fantasy valley",
+  "group": "scifi",
+  "queries": [
+   "scottish highlands glen castle",
+   "misty valley lake mountains",
+   "highlands loch mist"
+  ]
+ },
+ "cartoon-hangar-automobile": {
+  "title": "Car hangar (cartoon)",
+  "group": "technique",
+  "queries": [
+   "car showroom interior",
+   "automotive garage hall",
+   "classic car warehouse"
+  ]
+ }
+}

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="stylesheet" href="assets/app.css">
+<title>Tessera viewer - stages</title>
+<style>
+  main { flex: 1; min-height: 0; display: flex; }
+  aside { flex: none; width: 280px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); min-height: 0; }
+  aside .top { flex: none; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  aside .top select { width: 100%; font-family: var(--mono); font-size: 12px; }
+  aside .list { flex: 1; overflow: auto; padding: 8px 6px 16px; }
+  aside h2 { margin: 12px 8px 4px; }
+  aside h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  aside button.item { display: flex; width: 100%; align-items: center; gap: 8px; margin: 1px 0; padding: 5px 8px; border-color: transparent; background: none; text-align: left; font-family: var(--mono); font-size: 12px; }
+  aside button.item:hover { background: var(--card); }
+  aside button.item.on { background: var(--card); border-color: var(--accent); }
+  aside button.item .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  aside button.item.file .dot { background: var(--blue); }
+  aside .hint { margin: 6px 8px; font-size: 11.5px; }
+  #view { flex: 1; min-width: 0; position: relative; }
+  #view tessera-viewer { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #bar { position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; background: #000a; border-radius: 6px; font-family: var(--mono); font-size: 12px; pointer-events: none; }
+  #bar.err { color: var(--ko); }
+</style>
+</head>
+<body>
+<header></header>
+<!-- URL parameters: ?model= (a model of web/src/demo/models/), ?stage= (an embedded stage, or a folder of scenes/). Up and down arrows go through the list.
+     Embedded: compiled into the viewer, `stage="name"`. Not embedded: a scene.json of scenes/ (linked by the build as scenes/), loaded with loadScene(). -->
+<main>
+  <aside>
+    <div class="top"><select id="model" title="Model"></select></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <div id="view"><div id="bar" class="muted">loading…</div></div>
+</main>
+<script type="module">
+  import '../tessera-viewer.js';
+  import { el, isModel, models, params, topbar } from './js/common.js';
+  topbar('Stages');
+
+  const bar = document.getElementById('bar');
+  const say = (text, error = false) => { bar.textContent = text; bar.className = error ? 'err' : 'muted'; };
+  const files = (await models()).filter(isModel).map((f) => `models/${f.name}`);
+  const select = document.getElementById('model');
+  select.replaceChildren(...files.map((f) => el('option', { value: f, textContent: f.replace('models/', '') })));
+  select.value = params.get('model') ?? files[0] ?? '';
+  if (!select.value) { say('No model in web/src/demo/models/', true); throw new Error('no model'); }
+
+  // the folders of scenes/ that hold a scene.json (the build links the engine's scenes/ here)
+  async function sceneFolders() {
+    const r = await fetch('scenes/').catch(() => null);
+    if (!r?.ok) return null;
+    const names = [...new DOMParser().parseFromString(await r.text(), 'text/html').querySelectorAll('a')]
+      .map((a) => decodeURIComponent(a.getAttribute('href'))).filter((n) => n.endsWith('/') && !n.startsWith('_') && !n.startsWith('.') && n !== 'tools/' && n !== '../')
+      .map((n) => n.slice(0, -1));
+    const ok = await Promise.all(names.map((n) => fetch(`scenes/${n}/scene.json`, { method: 'HEAD' }).then((x) => x.ok).catch(() => false)));
+    return names.filter((_, i) => ok[i]);
+  }
+
+  const viewer = document.createElement('tessera-viewer');
+  viewer.setAttribute('ldraw', params.get('ldraw') ?? 'ldraw');
+  viewer.setAttribute('manifest', 'ldraw-files.txt');
+  document.getElementById('view').append(viewer);
+  viewer.addEventListener('tessera-error', ({ detail }) => say(detail.message, true));
+
+  let current = null;                       // { name, embedded }
+  const buttons = new Map();
+  async function show(entry) {
+    current = entry;
+    for (const [name, b] of buttons) b.classList.toggle('on', name === entry.name);
+    buttons.get(entry.name)?.scrollIntoView({ block: 'nearest' });
+    const url = new URL(location.href);
+    url.searchParams.set('stage', entry.name);
+    history.replaceState(null, '', url);
+    try {
+      await viewer.whenReady();
+      if (entry.embedded) await viewer.setStage(entry.name);
+      else {
+        // a scenes/<name>/scene.json is a bare setting; loadScene() takes a scene file (setting + cameras + animation): wrap it
+        const data = await (await fetch(`scenes/${entry.name}/scene.json`)).json();
+        await viewer.loadScene(data.version && data.stage ? data : { version: 1, model: null, stage: data, stage_enabled: true, preset: entry.name });
+      }
+      say(`${entry.name} · ${entry.embedded ? 'embedded' : 'not embedded (scenes/' + entry.name + '/scene.json)'}`);
+    } catch (e) { say(`${entry.name}: ${e.message}`, true); }
+  }
+
+  const group = (title, hint, items, embedded) => {
+    const nodes = [el('h2', {}, title, ' ', el('small', { className: 'muted', textContent: `(${items.length})` }))];
+    if (hint) nodes.push(el('div', { className: 'hint muted', textContent: hint }));
+    for (const name of items) {
+      const b = el('button', { className: `item ${embedded ? 'preset' : 'file'}` }, el('span', { className: 'dot' }), name);
+      b.onclick = () => show({ name, embedded });
+      buttons.set(name, b);
+      nodes.push(b);
+    }
+    return nodes;
+  };
+
+  viewer.setAttribute('src', select.value);
+  // another model: the stage chosen stays (it is applied again once the model is there)
+  let reapply = false;
+  select.onchange = () => { reapply = true; viewer.setAttribute('src', select.value); const u = new URL(location.href); u.searchParams.set('model', select.value); history.replaceState(null, '', u); };
+  viewer.addEventListener('tessera-ready', () => { if (reapply && current) { reapply = false; show(current); } });
+
+  await viewer.whenReady();
+  const presets = (await viewer.stagePresets()).filter((n) => n !== 'none');
+  const folders = await sceneFolders();
+  const others = (folders ?? []).filter((n) => !presets.includes(n)).sort();
+  const list = document.getElementById('list');
+  list.replaceChildren(
+    ...group('Embedded', 'Compiled into the viewer: attribute stage="name".', presets, true),
+    ...(folders ? group('Not embedded', 'Folders of scenes/, loaded as a scene file.', others, false)
+      : [el('h2', { textContent: 'Not embedded' }), el('div', { className: 'hint muted', textContent: 'scenes/ is not served: run web/build.sh, then serve web/dist with web/dev.sh.' })]),
+  );
+
+  const order = [...presets.map((name) => ({ name, embedded: true })), ...others.map((name) => ({ name, embedded: false }))];
+  const wanted = params.get('stage');
+  await show(order.find((e) => e.name === wanted) ?? order[0]);
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.target.tagName === 'SELECT') return;
+    e.preventDefault();
+    const at = order.findIndex((x) => x.name === current?.name);
+    show(order[(at + (e.key === 'ArrowDown' ? 1 : -1) + order.length) % order.length]);
+  });
+</script>
+</body>
+</html>

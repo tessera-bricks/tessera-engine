@@ -1,0 +1,2 @@
+{ "duration": 6, "fps": 30, "cuts": [], "links": [], "tracks": [
+  { "path": "model/assembly/progress", "keys": [{ "t": 0, "value": 1 }, { "t": 3, "value": 0 }, { "t": 6, "value": 1 }] } ] }

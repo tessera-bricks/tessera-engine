@@ -1,0 +1,21 @@
+[package]
+name = "tessera-player"
+description = "The live scene shared by every viewer (desktop, editor, web): view camera, shooting cameras, setting, animation, captures. No UI, no window"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+tessera-core = { path = "../../../tessera-core/crates/tessera-core" }
+tessera-render = { path = "../tessera-render" }
+tessera-stage = { path = "../tessera-stage" }
+tessera-timeline = { path = "../tessera-timeline" }
+glam = "0.34.3"
+# PNG only: the web viewer ships this too.
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+web-time = "1.1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+# The .tsra archive: a zip of the model and the parts of a composition.
+zip = { version = "9.8.1", default-features = false, features = ["deflate"] }

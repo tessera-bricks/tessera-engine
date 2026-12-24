@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/tessera-stage", "crates/tessera-timeline", "crates/tessera-render", "crates/tessera-player", "crates/tessera-web", "crates/tessera-serve"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+authors = ["Anthony Moutte"]
+license = "Apache-2.0"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"   # line numbers in backtraces without full symbols: target/ 2 to 3 times lighter
+[profile.dev.package."*"]
+opt-level = 3
+
+# The browser viewer is downloaded: optimise for size (web/build.sh builds with `--profile web`).
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

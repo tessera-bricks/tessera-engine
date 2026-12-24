@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="stylesheet" href="assets/app.css">
+<title>Tessera viewer - two viewers</title>
+<style>
+  main.two { flex: 1; min-height: 0; display: flex; gap: 1px; background: var(--line); }
+  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .pane .bar { flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .pane .bar select { flex: 1; min-width: 0; }
+  .pane .bar .muted { flex: none; }
+  .pane .view { flex: 1; min-height: 0; position: relative; }
+  .pane tessera-viewer { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<header></header>
+<!-- URL parameters: ?a= and ?b= (a model of web/demo/models/ each; default: the first two), then ?quality=. -->
+<main class="two">
+  <div class="pane" id="pane-a"><div class="bar"><select></select><span class="muted"></span></div><div class="view"></div></div>
+  <div class="pane" id="pane-b"><div class="bar"><select></select><span class="muted"></span></div><div class="view"></div></div>
+</main>
+<script type="module">
+  import '../tessera-viewer.js';
+  import { isModel, models, topbar } from './js/common.js';
+  topbar('Two viewers');
+  const params = new URLSearchParams(location.search);
+  const files = (await models()).filter(isModel).map((f) => `models/${f.name}`);
+  const panes = [['a', 0], ['b', 1]];
+  for (const [key, index] of panes) {
+    const pane = document.getElementById(`pane-${key}`);
+    const [select, status] = pane.querySelectorAll('select, .bar .muted');
+    const view = pane.querySelector('.view');
+    select.replaceChildren(...files.map((f) => Object.assign(document.createElement('option'), { value: f, textContent: f.replace('models/', '') })));
+    select.value = params.get(key) ?? files[index] ?? files[0] ?? '';
+    const mount = () => {
+      view.firstChild?.destroy?.();
+      view.replaceChildren();
+      if (!select.value) { status.textContent = 'No model in web/demo/models/'; return; }
+      const v = document.createElement('tessera-viewer');
+      v.setAttribute('ldraw', params.get('ldraw') ?? 'ldraw');
+      v.setAttribute('manifest', 'ldraw-files.txt');
+      if (params.has('quality')) v.setAttribute('quality', params.get('quality'));
+      v.addEventListener('tessera-progress', ({ detail }) => { status.textContent = detail.phase ?? ''; });
+      v.addEventListener('tessera-ready', ({ detail }) => { status.textContent = `${detail.parts} parts · ${detail.ms} ms`; });
+      v.addEventListener('tessera-error', ({ detail }) => { status.textContent = detail.message; });
+      v.setAttribute('src', select.value);
+      view.append(v);
+      const url = new URL(location.href);
+      url.searchParams.set(key, select.value);
+      history.replaceState(null, '', url);
+    };
+    select.onchange = mount;
+    mount();
+  }
+</script>
+</body>
+</html>

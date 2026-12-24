@@ -1,0 +1,11 @@
+[package]
+name = "tessera-stage"
+description = "Procedural environments: sky, terrain, lights and presets as plain data"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"

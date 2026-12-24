@@ -1,0 +1,32 @@
+/* Shared look of the test pages: Tessera's theme colours, the system font, no image. */
+:root { --bg: #1b1c20; --panel: #23252b; --card: #2b2d35; --line: #353842; --text: #e8e9ec; --muted: #8b8f9a;
+  --accent: #ffb300; --ok: #5fd068; --ko: #f25c54; --blue: #7fb3ff; --mono: ui-monospace, Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
+body { display: flex; flex-direction: column; }
+a { color: inherit; text-decoration: none; }
+button, select, input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+button, select, a.button { cursor: pointer; }
+button:hover, a.button:hover { border-color: var(--muted); }
+button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+a.button { display: inline-block; padding: 5px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+button:disabled { opacity: .4; cursor: default; }
+
+header { flex: none; display: flex; align-items: center; gap: 24px; height: 48px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
+header .brand small { font-weight: 400; color: var(--muted); }
+header .logo { width: 22px; height: 22px; }
+header nav { display: flex; gap: 24px; align-self: stretch; }
+header nav a { display: flex; align-items: center; color: var(--muted); border-bottom: 2px solid transparent; }
+header nav a.on { color: var(--text); font-weight: 600; border-color: var(--accent); }
+header select { margin-left: auto; max-width: 320px; min-width: 0; font-family: var(--mono); font-size: 12px; }
+header .languages { display: flex; gap: 2px; }
+header select + .languages { margin-left: 0; }
+header .languages button { padding: 3px 8px; font-size: 11.5px; color: var(--muted); }
+header .languages button.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
+@media (max-width: 600px) { header { gap: 12px; padding: 0 10px; } header .brand span, header select { display: none; } header nav { gap: 14px; } }
+
+h2 { margin: 0 0 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
