@@ -3,6 +3,7 @@
 import '../../tessera-viewer.js';
 import { el, jsonKind, models, params, topbar } from './common.js';
 import { SCRIPTS } from './scripts.js';
+import config from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), journal = $('journal');
@@ -36,8 +37,8 @@ function mount() {
   viewer?.destroy();
   viewer?.remove();
   viewer = document.createElement('tessera-viewer');
-  viewer.setAttribute('ldraw', params.get('ldraw') ?? 'ldraw');
-  viewer.setAttribute('manifest', 'ldraw-files.txt');
+  viewer.setAttribute('ldraw', params.get('ldraw') ?? config.ldraw);
+  viewer.setAttribute('manifest', config.manifest);
   for (const name of ATTRIBUTES) if (params.has(name)) viewer.setAttribute(name, params.get(name));
   let lastPhase = '';
   for (const name of EVENTS) viewer.addEventListener(name, ({ detail }) => {

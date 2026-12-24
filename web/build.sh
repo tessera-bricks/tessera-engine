@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the viewer into web/dist: the folder to serve, and the root of the npm package @tessera/viewer.
-#   web/build.sh [--no-wasm] [--no-ldraw]
+#   web/build.sh [--no-wasm] [--no-ldraw] [--ldraw-url URL]
 #   dist/pkg      the wasm viewer (wasm-bindgen), optimised for size
 #   dist/*        src/ as it is: the element, its loader, the iframe bridge, and demo/
 #   dist/demo/ldraw, ldraw-files.txt   the LDraw library (a link) and the list of its files, for the demo
@@ -9,14 +9,19 @@
 # crate (see Cargo.lock). If `wasm-opt` (binaryen) is installed it shrinks the file further.
 # --no-wasm: keep the wasm already in dist/pkg (only the pages and links are made again).
 # --no-ldraw: no library link and no file list (CI; the library: LDRAWDIR, else the one Tessera downloaded).
+# --ldraw-url URL: a build to publish on a static host. It implies --no-ldraw, makes URL (and URL/ldraw-files.txt) the demo's
+#   library, copies the models and the scenes' scene.json instead of linking them, and writes the index.json lists a static host
+#   cannot give as folder listings.
 set -e
-wasm=1; ldraw_wanted=1
-for arg in "$@"; do
-  case $arg in
+wasm=1; ldraw_wanted=1; ldraw_url=
+while [ $# -gt 0 ]; do
+  case $1 in
     --no-wasm) wasm=0 ;;
     --no-ldraw) ldraw_wanted=0 ;;
-    *) echo "usage: web/build.sh [--no-wasm] [--no-ldraw]" >&2; exit 2 ;;
+    --ldraw-url) ldraw_wanted=0; ldraw_url=${2:?--ldraw-url needs an address}; shift ;;
+    *) echo "usage: web/build.sh [--no-wasm] [--no-ldraw] [--ldraw-url URL]" >&2; exit 2 ;;
   esac
+  shift
 done
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -27,11 +32,31 @@ mkdir -p "$dist"
 find "$dist" -mindepth 1 -maxdepth 1 ! -name pkg -exec rm -rf {} +
 cp -R web/src/. "$dist/"
 cp web/package.json "$dist/"
-# The demo models stay a link to the sources: a file dropped in web/src/demo/models/ is served without a rebuild.
-rm -rf "$dist/demo/models"
-ln -sfn ../../src/demo/models "$dist/demo/models"
-# The scenes of the engine (settings not compiled into the viewer): the stages page lists them and loads them as scene files.
-ln -sfn ../../../scenes "$dist/demo/scenes"
+if [ -n "$ldraw_url" ]; then
+  # published build: copies and index.json lists
+  rm -rf "$dist/demo/models"
+  cp -R web/src/demo/models "$dist/demo/models"
+  (cd "$dist/demo/models" && ls | python3 -c 'import json,sys; print(json.dumps(sorted(l.strip() for l in sys.stdin if l.strip() and l.strip() != "index.json")))' > index.json)
+  mkdir -p "$dist/demo/scenes"
+  : > "$dist/demo/scenes/.list"
+  for d in scenes/*/; do
+    n=$(basename "$d")
+    case $n in _*|tools) continue ;; esac
+    [ -f "$d/scene.json" ] || continue
+    mkdir -p "$dist/demo/scenes/$n"
+    cp "$d/scene.json" "$dist/demo/scenes/$n/scene.json"
+    echo "$n" >> "$dist/demo/scenes/.list"
+  done
+  python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()]))' "$dist/demo/scenes/.list" > "$dist/demo/scenes/index.json"
+  rm "$dist/demo/scenes/.list"
+  printf "export default { ldraw: '%s', manifest: '%s/ldraw-files.txt', lists: true };\n" "$ldraw_url" "$ldraw_url" > "$dist/demo/js/config.js"
+else
+  # The demo models stay a link to the sources: a file dropped in web/src/demo/models/ is served without a rebuild.
+  rm -rf "$dist/demo/models"
+  ln -sfn ../../src/demo/models "$dist/demo/models"
+  # The scenes of the engine (settings not compiled into the viewer): the stages page lists them and loads them as scene files.
+  ln -sfn ../../../scenes "$dist/demo/scenes"
+fi
 
 if [ "$ldraw_wanted" = 1 ]; then
   lib=${LDRAWDIR:-$HOME/Library/Application Support/Tessera/ldraw}

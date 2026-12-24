@@ -60,6 +60,7 @@
   <div class="frame"><iframe id="f" allow="fullscreen"></iframe></div>
 </main>
 <script type="module">
+  import config from './js/config.js';
   import { isModel, models, topbar } from './js/common.js';
   topbar('Embed');
   const params = new URLSearchParams(location.search);
@@ -73,7 +74,7 @@
   const absolute = (path) => new URL(path, location.href).href;
 
   function load() {
-    const q = new URLSearchParams({ src: absolute(select.value), ldraw: absolute('ldraw'), manifest: absolute('ldraw-files.txt') });
+    const q = new URLSearchParams({ src: absolute(select.value), ldraw: absolute(config.ldraw), manifest: absolute(config.manifest) });
     if (wrong.checked) q.set('origin', 'https://example.invalid');
     else if (restrict.checked) q.set('origin', location.origin);
     frame.src = absolute(`../embed.html?${q}`);

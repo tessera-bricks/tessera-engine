@@ -1,4 +1,5 @@
 // The top bar of the demo pages, and the list of the files in web/demo/models/ (read from the folder listing of the local server).
+import config from './config.js';
 export const params = new URLSearchParams(location.search);
 export const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -6,12 +7,17 @@ export const el = (tag, props = {}, ...children) => {
   return node;
 };
 
-/** The files of web/demo/models/, read from the folder listing of the local server. */
-export async function models() {
-  const r = await fetch('models/').catch(() => null);
+/** The entries of a folder, read from the folder listing of the local server. */
+export async function listing(folder) {
+  const r = await fetch(folder).catch(() => null);
   if (!r?.ok) return [];
-  return [...new DOMParser().parseFromString(await r.text(), 'text/html').querySelectorAll('a')]
-    .map((a) => decodeURIComponent(a.getAttribute('href')))
+  return [...new DOMParser().parseFromString(await r.text(), 'text/html').querySelectorAll('a')].map((a) => decodeURIComponent(a.getAttribute('href')));
+}
+
+/** The files of web/demo/models/ (from index.json in a published build). */
+export async function models() {
+  const names = config.lists ? await fetch('models/index.json').then((r) => r.json()).catch(() => []) : await listing('models/');
+  return names
     .filter((name) => /\.(mpd|ldr|dat|tsra|json|hdr)$/i.test(name))
     .map((name) => ({ name, url: `models/${encodeURIComponent(name)}`, ext: name.split('.').pop().toLowerCase() }));
 }

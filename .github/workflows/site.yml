@@ -1,10 +1,11 @@
-name: Documentation site
+name: Documentation site and viewer demo
 
-# Publishes site/ at https://tessera-bricks.github.io/tessera-engine/
+# Publishes at https://tessera-bricks.github.io/tessera-engine/ : the documentation (site/) and, under viewer/, the web
+# viewer with its demo pages (viewer/demo/), which read the LDraw library from https://tessera-bricks.github.io/tessera-ldraw/.
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'docs/**', 'README.md', 'crates/*/README.md', '.github/workflows/site.yml']
+    paths: ['site/**', 'docs/**', 'README.md', 'crates/**', 'web/**', 'scenes/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,22 +24,45 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # side by side: the crates reach each other through relative paths
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: { path: tessera-engine, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: tessera-bricks/tessera-core, path: tessera-core, persist-credentials: false }
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install
-        working-directory: site
-        run: npm ci
-      - name: Build
-        working-directory: site
-        run: npm run build
+      - name: Documentation
+        working-directory: tessera-engine/site
+        run: |
+          npm ci
+          npm run build
         env:
           ASTRO_TELEMETRY_DISABLED: 1
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: tessera-engine }
+      - name: Read the wasm-bindgen version
+        id: wb
+        working-directory: tessera-engine
+        run: echo "version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: wbcli
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-${{ steps.wb.outputs.version }}
+      - if: steps.wbcli.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version "${{ steps.wb.outputs.version }}" --locked
+      - run: sudo apt-get update && sudo apt-get install -y binaryen
+      - name: Web viewer and demo
+        working-directory: tessera-engine
+        run: |
+          web/build.sh --ldraw-url https://tessera-bricks.github.io/tessera-ldraw
+          mkdir -p site/dist/viewer
+          cp -R web/dist/. site/dist/viewer/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site/dist
+          path: tessera-engine/site/dist
       - id: deployment
         uses: actions/deploy-pages@v4

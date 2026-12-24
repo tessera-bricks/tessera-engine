@@ -38,6 +38,8 @@
   <div id="view"><div id="bar" class="muted">loading…</div></div>
 </main>
 <script type="module">
+  import config from './js/config.js';
+  import { listing } from './js/common.js';
   import '../tessera-viewer.js';
   import { el, isModel, models, params, topbar } from './js/common.js';
   topbar('Stages');
@@ -52,18 +54,17 @@
 
   // the folders of scenes/ that hold a scene.json (the build links the engine's scenes/ here)
   async function sceneFolders() {
-    const r = await fetch('scenes/').catch(() => null);
-    if (!r?.ok) return null;
-    const names = [...new DOMParser().parseFromString(await r.text(), 'text/html').querySelectorAll('a')]
-      .map((a) => decodeURIComponent(a.getAttribute('href'))).filter((n) => n.endsWith('/') && !n.startsWith('_') && !n.startsWith('.') && n !== 'tools/' && n !== '../')
+    const entries = config.lists ? await fetch('scenes/index.json').then((r) => r.json()).then((l) => l.map((n) => n + '/')).catch(() => null) : await listing('scenes/');
+    if (!entries?.length) return null;
+    const names = entries.filter((n) => n.endsWith('/') && !n.startsWith('_') && !n.startsWith('.') && n !== 'tools/' && n !== '../')
       .map((n) => n.slice(0, -1));
     const ok = await Promise.all(names.map((n) => fetch(`scenes/${n}/scene.json`, { method: 'HEAD' }).then((x) => x.ok).catch(() => false)));
     return names.filter((_, i) => ok[i]);
   }
 
   const viewer = document.createElement('tessera-viewer');
-  viewer.setAttribute('ldraw', params.get('ldraw') ?? 'ldraw');
-  viewer.setAttribute('manifest', 'ldraw-files.txt');
+  viewer.setAttribute('ldraw', params.get('ldraw') ?? config.ldraw);
+  viewer.setAttribute('manifest', config.manifest);
   document.getElementById('view').append(viewer);
   viewer.addEventListener('tessera-error', ({ detail }) => say(detail.message, true));
 

@@ -24,6 +24,7 @@
   <div class="pane" id="pane-b"><div class="bar"><select></select><span class="muted"></span></div><div class="view"></div></div>
 </main>
 <script type="module">
+  import config from './js/config.js';
   import '../tessera-viewer.js';
   import { isModel, models, topbar } from './js/common.js';
   topbar('Two viewers');
@@ -41,8 +42,8 @@
       view.replaceChildren();
       if (!select.value) { status.textContent = 'No model in web/demo/models/'; return; }
       const v = document.createElement('tessera-viewer');
-      v.setAttribute('ldraw', params.get('ldraw') ?? 'ldraw');
-      v.setAttribute('manifest', 'ldraw-files.txt');
+      v.setAttribute('ldraw', params.get('ldraw') ?? config.ldraw);
+      v.setAttribute('manifest', config.manifest);
       if (params.has('quality')) v.setAttribute('quality', params.get('quality'));
       v.addEventListener('tessera-progress', ({ detail }) => { status.textContent = detail.phase ?? ''; });
       v.addEventListener('tessera-ready', ({ detail }) => { status.textContent = `${detail.parts} parts · ${detail.ms} ms`; });
