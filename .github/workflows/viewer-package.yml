@@ -2,8 +2,8 @@
 #   - every pull request and manual run: build, tests, `npm pack`; the tarball is kept as an artifact
 #   - a tag `viewer-vX.Y.Z` (must match web/package.json): the same, then npm publish and a GitHub release
 #
-# Secrets: TESSERA_REPOS_TOKEN (read access to tessera-bricks/tessera-core: the crates depend on it by a relative path,
-# so it is checked out next to this repository) and NPM_TOKEN (publish rights on the @tessera scope).
+# tessera-core is public and the crates depend on it by a relative path, so it is checked out next to this repository.
+# Secret: NPM_TOKEN (publish rights on the @tessera scope).
 name: viewer-package
 
 on:
@@ -27,7 +27,6 @@ jobs:
         with:
           repository: tessera-bricks/tessera-core
           path: tessera-core
-          token: ${{ secrets.TESSERA_REPOS_TOKEN }}
 
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
