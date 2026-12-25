@@ -37,6 +37,8 @@ cp -R web/src/. "$dist/"
 cp web/package.json "$dist/"
 if [ -n "$ldraw_url" ] || [ "$ldraw_demo" = 1 ]; then
   # published build: copies and index.json lists
+  # the stage editor shows every setting, validated or not: it stays out of a published demo (it is served locally)
+  rm -f "$dist/demo/stage-editor.html"
   rm -rf "$dist/demo/models"
   cp -R web/src/demo/models "$dist/demo/models"
   (cd "$dist/demo/models" && ls | python3 -c 'import json,sys; print(json.dumps(sorted(l.strip() for l in sys.stdin if l.strip() and l.strip() != "index.json")))' > index.json)

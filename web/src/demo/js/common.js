@@ -36,7 +36,7 @@ export async function topbar(page) {
   const link = (name, href) => el('a', { textContent: name, href, className: name === page ? 'on' : '' });
   header.append(
     el('a', { className: 'brand', href: 'index.html' }, el('img', { src: 'assets/tessera-logo.svg', className: 'logo', alt: '' }), el('span', {}, 'Tessera ', el('small', { textContent: 'viewer demo' }))),
-    el('nav', {}, link('Home', 'index.html'), link('Viewer', `viewer.html${query}`), link('Stages', 'stages.html'), link('Stage editor', 'stage-editor.html'), link('Two viewers', 'two-viewers.html'), link('Embed', 'embed-iframe.html')),
+    el('nav', {}, link('Home', 'index.html'), link('Viewer', `viewer.html${query}`), link('Stages', 'stages.html'), link('Two viewers', 'two-viewers.html'), link('Embed', 'embed-iframe.html')),
   );
   if (page !== 'Viewer') return;
   const files = (await models()).filter(isModel);
