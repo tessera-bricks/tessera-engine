@@ -314,6 +314,20 @@ impl Viewer {
         self.stage.state.to_json()
     }
 
+    /// Sets one of the parameters the current setting declares (`stage_json().params`): the number is kept
+    /// and every property it drives is written. False when the setting has no such parameter or the number
+    /// is not finite.
+    pub fn set_stage_param(&mut self, id: &str, value: f64) -> bool {
+        if !value.is_finite() {
+            return false;
+        }
+        let done = tessera_timeline::set_stage_param(&mut self.stage.state, id, value);
+        if done {
+            self.stage.mark_changed();
+        }
+        done
+    }
+
     // ------------------------------------------------------------ the view camera
 
     /// The view camera: `[target x, y, z, distance, yaw, pitch, field of view]`, angles in degrees.

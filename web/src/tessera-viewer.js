@@ -36,7 +36,7 @@
 //   tessera-time      while an animation plays (about 10 per second), detail { time, duration }
 //
 // Methods (they wait for the viewer to be ready): whenReady(), play(), pause(), seek(s), setLoop(b),
-// loadTimeline(json), setStage(name), setEnvironment(url), stagePresets(), setStep(n), setEdges(b), setConditional(b),
+// loadTimeline(json), setStage(name), setStageParam(id, value), setEnvironment(url), stagePresets(), setStep(n), setEdges(b), setConditional(b),
 // setSky(b), setQuality(name), getCamera(), setCamera({target, distance, yaw, pitch, fov}), reframe(),
 // addShotCamera(), shotCameras(), deleteShotCamera(i), lookThrough(i), setSplit(b), setStereo(mode, separation),
 // setPerf(on), getPerf(), pick(x, y), getParts(), getShotCamera(i), updateShotCamera(i, fields), aimShotCamera(i), capture(options), download(options),
@@ -513,6 +513,8 @@ export class TesseraViewer extends HTMLElement {
   }
   setStage(name) { return this.#do((v) => v.set_stage(name || 'none')); }
   stagePresets() { return this.#do((v) => v.stage_presets()); }
+  /** Sets a parameter the current setting declares (getStage().params, by id); a colour is a number 0xRRGGBB. Resolves to false when the setting has no such parameter. */
+  setStageParam(id, value) { return this.#do((v) => v.set_stage_param(id, Number(value))); }
   setStep(step) { return this.#do((v) => v.set_step(step)); }
   setEdges(on) { return this.#do((v) => v.set_edges(!!on)); }
   setConditional(on) { return this.#do((v) => v.set_conditional(!!on)); }

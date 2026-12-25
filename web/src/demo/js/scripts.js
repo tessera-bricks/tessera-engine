@@ -26,6 +26,7 @@ export const SCRIPTS = [
   { id: 'stage', title: 'Ready-made settings', about: 'Goes through every setting, then back to none.', steps: [
     `s.presets = await v.stagePresets();`,
     `for (const name of s.presets) {\n  await v.setStage(name);\n  await sleep(1500);\n}`,
+    `await v.setStage('jungle');\nconst relief = (await v.getStage()).params.find((p) => p.id === 'relief_height');\nfor (const value of [relief.min, relief.max, relief.default]) {\n  log('relief_height ' + value + ' -> ' + await v.setStageParam('relief_height', value));\n  await sleep(1200);\n}\nlog('unknown parameter -> ' + await v.setStageParam('nope', 1));`,
     `await v.setStage('plateau');\nawait v.setSky(false);\nawait sleep(1500);\nawait v.setSky(true);\nawait sleep(1500);`,
     `const hdr = (await files()).find((f) => f.ext === 'hdr');\nif (hdr) await v.setEnvironment(hdr.url);\nelse log('no .hdr in web/demo/models/: environment not tried');`,
     `await v.setStage('none');`,

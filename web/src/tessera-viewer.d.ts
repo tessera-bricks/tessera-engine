@@ -51,6 +51,8 @@ export class TesseraViewer extends HTMLElement {
 
   setStage(name: string): Promise<void>;
   stagePresets(): Promise<string[]>;
+  /** Sets a parameter the current setting declares (`getStage().params`, by id); a colour is a number 0xRRGGBB. False when the setting has no such parameter. */
+  setStageParam(id: string, value: number): Promise<boolean>;
   setEnvironment(url: string): Promise<void>;
   setSky(on: boolean): Promise<void>;
   setStep(step: number): Promise<void>;
