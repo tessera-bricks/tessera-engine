@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the viewer into web/dist: the folder to serve, and the root of the npm package @tessera/viewer.
-#   web/build.sh [--no-wasm] [--no-ldraw] [--ldraw-url URL]
+#   web/build.sh [--no-wasm] [--no-ldraw] [--ldraw-url URL | --ldraw-demo]
 #   dist/pkg      the wasm viewer (wasm-bindgen), optimised for size
 #   dist/*        src/ as it is: the element, its loader, the iframe bridge, and demo/
 #   dist/demo/ldraw, ldraw-files.txt   the LDraw library (a link) and the list of its files, for the demo
@@ -12,14 +12,17 @@
 # --ldraw-url URL: a build to publish on a static host. It implies --no-ldraw, makes URL (and URL/ldraw-files.txt) the demo's
 #   library, copies the models and the scenes' scene.json instead of linking them, and writes the index.json lists a static host
 #   cannot give as folder listings.
+# --ldraw-demo: the same published build, but the library is the small part of it the demo model needs (web/demo-library, 655
+#   files, 0.4 MB compressed), copied next to the pages: nothing else to host, it works from GitHub Pages as it is.
 set -e
-wasm=1; ldraw_wanted=1; ldraw_url=
+wasm=1; ldraw_wanted=1; ldraw_url=; ldraw_demo=0
 while [ $# -gt 0 ]; do
   case $1 in
     --no-wasm) wasm=0 ;;
     --no-ldraw) ldraw_wanted=0 ;;
     --ldraw-url) ldraw_wanted=0; ldraw_url=${2:?--ldraw-url needs an address}; shift ;;
-    *) echo "usage: web/build.sh [--no-wasm] [--no-ldraw] [--ldraw-url URL]" >&2; exit 2 ;;
+    --ldraw-demo) ldraw_wanted=0; ldraw_demo=1 ;;
+    *) echo "usage: web/build.sh [--no-wasm] [--no-ldraw] [--ldraw-url URL | --ldraw-demo]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -32,7 +35,7 @@ mkdir -p "$dist"
 find "$dist" -mindepth 1 -maxdepth 1 ! -name pkg -exec rm -rf {} +
 cp -R web/src/. "$dist/"
 cp web/package.json "$dist/"
-if [ -n "$ldraw_url" ]; then
+if [ -n "$ldraw_url" ] || [ "$ldraw_demo" = 1 ]; then
   # published build: copies and index.json lists
   rm -rf "$dist/demo/models"
   cp -R web/src/demo/models "$dist/demo/models"
@@ -49,7 +52,14 @@ if [ -n "$ldraw_url" ]; then
   done
   python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()]))' "$dist/demo/scenes/.list" > "$dist/demo/scenes/index.json"
   rm "$dist/demo/scenes/.list"
-  printf "export default { ldraw: '%s', manifest: '%s/ldraw-files.txt', lists: true };\n" "$ldraw_url" "$ldraw_url" > "$dist/demo/js/config.js"
+  if [ "$ldraw_demo" = 1 ]; then
+    [ -f web/demo-library/ldraw-files.txt ] || { echo "web/demo-library is missing (web/demo-library/update.sh)" >&2; exit 1; }
+    cp -R web/demo-library/ldraw "$dist/demo/ldraw"
+    cp web/demo-library/ldraw-files.txt "$dist/demo/ldraw-files.txt"
+    printf "export default { ldraw: 'ldraw', manifest: 'ldraw-files.txt', lists: true };\n" > "$dist/demo/js/config.js"
+  else
+    printf "export default { ldraw: '%s', manifest: '%s/ldraw-files.txt', lists: true };\n" "$ldraw_url" "$ldraw_url" > "$dist/demo/js/config.js"
+  fi
 else
   # The demo models stay a link to the sources: a file dropped in web/src/demo/models/ is served without a rebuild.
   rm -rf "$dist/demo/models"
