@@ -1,0 +1,268 @@
+---
+title: "JavaScript API: methods"
+description: "Every method of <tessera-viewer>, with parameters, results and errors."
+sidebar:
+  label: "Methods"
+  order: 3
+---
+
+import Demo from '../../../components/Demo.astro';
+
+All methods return a `Promise`, wait for the viewer to be ready, and redraw afterwards. They reject with an `Error` if loading failed or the element was destroyed. Examples assume `const v = document.querySelector('tessera-viewer')`.
+
+## Lifecycle
+
+| Method | Result | Notes |
+|---|---|---|
+| `whenReady()` | the element | Resolves once the model is shown, rejects if loading failed. After an error, setting `src` again makes a new promise |
+| `destroy()` | nothing | Stops loading and drawing, frees the viewer and its GPU resources. The element cannot be used afterwards: every method rejects with `the viewer was destroyed`. Not a Promise: it runs at once |
+
+An element taken off the page stops drawing and resumes when put back.
+
+## Animation
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `play()` | | | Plays the animation from where the playhead is |
+| `pause()` | | | |
+| `seek(seconds)` | number | | Moves the playhead and shows that time. Clamped between 0 and the duration; `NaN` is ignored |
+| `setLoop(on)` | boolean | | Loop at the end |
+| `loadTimeline(json)` | text or object | | Loads an animation (the format of `getTimeline()`) |
+| `getTimeline()` | | object | The animation, as `loadTimeline` takes it |
+
+```js
+await v.loadTimeline(await (await fetch('/car.timeline.json')).text());
+await v.setLoop(true);
+await v.play();
+```
+
+`tessera-time` events report the playhead while it plays.
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await v.seek(0);
+await v.play();
+await wait(2500);
+log(await v.getState());
+await v.pause();
+```
+
+</Demo>
+
+## Steps
+
+| Method | Parameters | Notes |
+|---|---|---|
+| `setStep(step)` | integer | Shows the model after build step `step`. Clamped between 1 and the number of steps; a **negative value shows all of it**. The animation can drive the step too |
+
+`getState()` gives the current step and the number of steps.
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const { steps } = await v.getState();
+const step = Math.round(steps / 3);
+await v.setStep(step);
+log(`step ${step} of ${steps}`);
+await wait(2000);
+await v.setStep(-1);
+```
+
+</Demo>
+
+## Setting, scene and environment
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `setStage(name)` | string | boolean | Puts the model in a setting. `''` or `'none'` goes back to the plain backdrop. Resolves `false` for an unknown name (nothing changes) |
+| `stagePresets()` | | string[] | The names `setStage` accepts |
+| `getStage()` | | object | The setting as JSON, with its `params` |
+| `setStageParam(id, value)` | string, number | boolean | Sets a parameter the setting declares (`getStage().params`). A colour is a number `0xRRGGBB`. Resolves `false` when the setting has no such parameter or the number is not finite. Writes every property the parameter drives, as an animated `params/<id>` track does |
+| `setEnvironment(url)` | string | | Loads an HDR panorama as sky, ambient light and reflections. Fires `tessera-progress` with `phase: 'environment'`. A later `setStage` replaces it |
+| `setSky(on)` | boolean | | Sky on or off |
+| `loadScene(json)` | text or object | | A scene file: setting, shooting cameras and animation |
+| `loadArchive(source)` | URL or bytes | | A `.tsra` archive: its model if it has one, then its setting, cameras and animation. An archive with no model needs a model already loaded, else it rejects with `this archive holds no model: load one first` |
+
+```js
+const { params } = await v.getStage();
+const p = params.find((q) => q.min !== undefined);   // a numeric parameter
+if (p) await v.setStageParam(p.id, (p.min + p.max) / 2);
+```
+
+The catalogue of settings and their parameters is under [Settings](/tessera-engine/settings/).
+
+Try it:
+
+<Demo>
+
+```js
+const presets = await v.stagePresets();
+log(presets);
+await v.setStage(presets.includes('jungle') ? 'jungle' : presets[0]);
+const { params } = await v.getStage();
+const p = params.find((q) => q.min !== undefined);
+log(p ? `${p.id}: ${p.min} to ${p.max}` : 'no numeric parameter');
+if (p) log(await v.setStageParam(p.id, p.max));
+```
+
+</Demo>
+
+## How the model is drawn
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `setLook(name)` | `color`, `clay`, `bfc`, `facets` | | Rejects with `unknown look: …` otherwise |
+| `getLook()` | | string | |
+| `setClayColor(color)` | `#rrggbb`, `rrggbb` or number | | Rejects if not a colour |
+| `getClayColor()` | | `#rrggbb` | |
+| `setEdges(on)` | boolean | | Outline lines. Once called, they no longer follow the setting |
+| `setConditional(on)` | boolean | | Conditional lines |
+| `setQuality(name)` | `quality`, `balanced`, `eco` | | Sets the `quality` attribute. An unknown name warns in the console |
+| `setStereo(mode, separation = 0.035)` | `side-by-side`, `crossed`, `anaglyph`, `off`; number | | Draws the view camera with two eyes. `separation` is the distance between the eyes as a fraction of the distance to the model, clamped to 0 to 0.2. Any other mode is `off` |
+| `explodeFromGround()` | | | For an assembly animation: the radial explosion starts from the floor, so that no part goes under it. Call it after the model is loaded |
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await v.setLook('clay');
+await v.setClayColor('#e8b04a');
+await wait(1500);
+await v.setStereo('anaglyph', 0.05);
+await wait(2000);
+await v.setStereo('off');
+await v.setLook('color');
+```
+
+</Demo>
+
+## View camera
+
+The **view camera** is the one you orbit with the mouse. Angles are in degrees.
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `getCamera()` | | `CameraState` | `{ target: [x, y, z], distance, yaw, pitch, fov }` |
+| `setCamera(camera)` | `Partial<CameraState>` | | The fields you leave out keep their value |
+| `reframe()` | | | Frames the whole model again |
+
+```js
+// a turntable
+let yaw = (await v.getCamera()).yaw;
+const turn = async () => { await v.setCamera({ yaw: (yaw += 0.5) }); requestAnimationFrame(turn); };
+turn();
+```
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+log(await v.getCamera());
+await v.setCamera({ yaw: 140, pitch: 20 });
+await wait(1800);
+await v.reframe();
+```
+
+</Demo>
+
+## Shooting cameras and compositions
+
+The scene's **shooting cameras** are the ones that make pictures and video. They come from the scene or the archive; you can add and edit them.
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `shotCameras()` | | `ShotCamera[]` | |
+| `getShotCamera(i)` | index | `ShotCamera` | Rejects with `no shooting camera i` |
+| `addShotCamera()` | | index | A new camera, put where the view camera stands |
+| `updateShotCamera(i, fields)` | index, `Partial<ShotCamera>` | | `name`, `position`, `target`, `fov`, `space`, `dof`, `locked`. The fields you leave out stay; `id` cannot change. Rejects if the result is not a camera |
+| `aimShotCamera(i)` | index | | Puts camera `i` where the view camera stands |
+| `deleteShotCamera(i)` | index | | |
+| `lookThrough(i)` | index | | Draws what camera `i` sees. A **negative index** goes back to the view camera |
+| `setSplit(on)` | boolean | | Shows the shooting cameras side by side (up to four) instead of the view camera |
+| `compositions()` | | `{ id, name }[]` | The multi-camera pictures of the scene |
+| `lookComposition(id)` | string | | Shows a composition; `''` goes back to the view camera |
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const cameras = await v.shotCameras();
+log(cameras.map((c) => c.name));
+await v.lookThrough(Math.min(2, cameras.length - 1));
+await wait(2500);
+await v.lookThrough(-1);
+```
+
+</Demo>
+
+## Reading
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `getState()` | | `ViewerState` | `{ backend, parts, step, steps, time, duration, playing, look, clayColor }` |
+| `getParts()` | | `PartInfo[]` | `{ id, part, color, step }` for each part of the model |
+| `pick(clientX, clientY)` | page coordinates | `PickedPart` or `null` | The part under a point of the page, as a mouse event gives `clientX` and `clientY`. Only the parts of the build step shown count. The **view camera** looks, not a shooting camera. `point` is in the model's LDraw space (Y down) |
+| `getPerf()` | | `{ fps, drawMs }` | Frames drawn in the last second (0 when idle: the viewer draws only when something moves) and the time the last frame took to prepare |
+| `setPerf(on)` | boolean | | Shows or hides the readout |
+
+Try it:
+
+<Demo>
+
+```js
+log(await v.getState());
+log((await v.getParts()).slice(0, 3));
+const r = v.getBoundingClientRect();
+log(await v.pick(r.left + r.width / 2, r.top + r.height / 2));
+```
+
+</Demo>
+
+## Pictures
+
+| Method | Parameters | Result | Notes |
+|---|---|---|---|
+| `capture(options)` | `{ camera?, type?, quality? }` | `Blob` | A picture of what the canvas shows. `camera`: look through that shooting camera for the picture, then give the view back. `type`: `image/png` (default), `image/jpeg` or `image/webp`. `quality`: 0 to 1, for the last two |
+| `download(options)` | the same, plus `filename` | `Blob` | Saves the picture as a file (the browser downloads it) and returns the Blob. Default name `tessera.png`, `tessera.jpg` or `tessera.webp` |
+
+The picture is the canvas **as drawn**: with `quality="balanced"` or `"eco"` it is smaller, so set `quality` back first. Its size is the canvas size in device pixels.
+
+```js
+const png = await v.capture({ camera: 0 });
+img.src = URL.createObjectURL(png);
+await v.download({ type: 'image/jpeg', quality: 0.9, filename: 'car.jpg' });
+```
+
+Try it:
+
+<Demo>
+
+```js
+show(await v.capture());
+show(await v.capture({ camera: 0, type: 'image/jpeg', quality: 0.8 }));
+```
+
+</Demo>
+
+## Plug-in hooks
+
+| Member | Notes |
+|---|---|
+| `overlay` | An element laid over the canvas that lets the mouse through. Draw your own layer in it |
+| `onFrame(fn)` | Calls `fn({ begin, end })` after every frame drawn (times from `performance.now()`). Returns a function that stops it |
+| `viewer` | The WebAssembly viewer itself, `null` until ready: see [Low-level API](/tessera-engine/viewer-api/low-level/) |
+
+`tessera-viewer-debug.js` (a separate file) uses these to draw a debug panel: `attachDebug(element, { corner })`.

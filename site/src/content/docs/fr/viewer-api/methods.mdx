@@ -1,0 +1,268 @@
+---
+title: "API JavaScript : méthodes"
+description: "Toutes les méthodes de <tessera-viewer>, avec paramètres, résultats et erreurs."
+sidebar:
+  label: "Méthodes"
+  order: 3
+---
+
+import Demo from '../../../../components/Demo.astro';
+
+Toutes les méthodes renvoient une `Promise`, attendent que le viewer soit prêt et redessinent ensuite. Elles sont rejetées avec une `Error` si le chargement a échoué ou si l'élément a été détruit. Les exemples supposent `const v = document.querySelector('tessera-viewer')`.
+
+## Cycle de vie
+
+| Méthode | Résultat | Remarques |
+|---|---|---|
+| `whenReady()` | l'élément | Résolue quand le modèle est affiché, rejetée si le chargement a échoué. Après une erreur, renseigner `src` à nouveau fait une nouvelle promesse |
+| `destroy()` | rien | Arrête le chargement et le dessin, libère le viewer et ses ressources GPU. L'élément n'est plus utilisable ensuite : chaque méthode est rejetée avec `the viewer was destroyed`. Ce n'est pas une Promise : elle s'exécute tout de suite |
+
+Un élément retiré de la page cesse de dessiner et reprend quand on le remet.
+
+## Animation
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `play()` | | | Lance l'animation depuis la tête de lecture |
+| `pause()` | | | |
+| `seek(seconds)` | nombre | | Déplace la tête de lecture et montre cet instant. Bornée entre 0 et la durée ; `NaN` est ignoré |
+| `setLoop(on)` | booléen | | Boucle en fin d'animation |
+| `loadTimeline(json)` | texte ou objet | | Charge une animation (le format de `getTimeline()`) |
+| `getTimeline()` | | objet | L'animation, telle que `loadTimeline` la prend |
+
+```js
+await v.loadTimeline(await (await fetch('/car.timeline.json')).text());
+await v.setLoop(true);
+await v.play();
+```
+
+Les événements `tessera-time` donnent la position de la tête de lecture pendant la lecture.
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await v.seek(0);
+await v.play();
+await wait(2500);
+log(await v.getState());
+await v.pause();
+```
+
+</Demo>
+
+## Étapes
+
+| Méthode | Paramètres | Remarques |
+|---|---|---|
+| `setStep(step)` | entier | Montre le modèle après l'étape de montage `step`. Bornée entre 1 et le nombre d'étapes ; une **valeur négative montre tout**. L'animation peut aussi piloter l'étape |
+
+`getState()` donne l'étape actuelle et le nombre d'étapes.
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const { steps } = await v.getState();
+const step = Math.round(steps / 3);
+await v.setStep(step);
+log(`step ${step} of ${steps}`);
+await wait(2000);
+await v.setStep(-1);
+```
+
+</Demo>
+
+## Décor, scène et environnement
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `setStage(name)` | chaîne | booléen | Met le modèle dans un décor. `''` ou `'none'` revient au fond uni. Résolue à `false` pour un nom inconnu (rien ne change) |
+| `stagePresets()` | | string[] | Les noms que `setStage` accepte |
+| `getStage()` | | objet | Le décor en JSON, avec ses `params` |
+| `setStageParam(id, value)` | chaîne, nombre | booléen | Règle un paramètre que le décor déclare (`getStage().params`). Une couleur est un nombre `0xRRGGBB`. Résolue à `false` quand le décor n'a pas ce paramètre ou que le nombre n'est pas fini. Écrit chaque propriété que le paramètre pilote, comme une piste animée `params/<id>` |
+| `setEnvironment(url)` | chaîne | | Charge un panorama HDR comme ciel, lumière ambiante et reflets. Émet `tessera-progress` avec `phase: 'environment'`. Un `setStage` ultérieur le remplace |
+| `setSky(on)` | booléen | | Ciel activé ou non |
+| `loadScene(json)` | texte ou objet | | Un fichier de scène : décor, caméras de prise de vue et animation |
+| `loadArchive(source)` | URL ou octets | | Une archive `.tsra` : son modèle s'il en a un, puis son décor, ses caméras et son animation. Une archive sans modèle demande un modèle déjà chargé, sinon elle est rejetée avec `this archive holds no model: load one first` |
+
+```js
+const { params } = await v.getStage();
+const p = params.find((q) => q.min !== undefined);   // un paramètre numérique
+if (p) await v.setStageParam(p.id, (p.min + p.max) / 2);
+```
+
+Le catalogue des décors et de leurs paramètres est sous [Décors](/tessera-engine/fr/settings/).
+
+Essayez :
+
+<Demo>
+
+```js
+const presets = await v.stagePresets();
+log(presets);
+await v.setStage(presets.includes('jungle') ? 'jungle' : presets[0]);
+const { params } = await v.getStage();
+const p = params.find((q) => q.min !== undefined);
+log(p ? `${p.id}: ${p.min} to ${p.max}` : 'no numeric parameter');
+if (p) log(await v.setStageParam(p.id, p.max));
+```
+
+</Demo>
+
+## Comment le modèle est dessiné
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `setLook(name)` | `color`, `clay`, `bfc`, `facets` | | Rejetée avec `unknown look: …` sinon |
+| `getLook()` | | chaîne | |
+| `setClayColor(color)` | `#rrggbb`, `rrggbb` ou nombre | | Rejetée si ce n'est pas une couleur |
+| `getClayColor()` | | `#rrggbb` | |
+| `setEdges(on)` | booléen | | Arêtes. Une fois appelée, elles ne suivent plus le décor |
+| `setConditional(on)` | booléen | | Arêtes conditionnelles |
+| `setQuality(name)` | `quality`, `balanced`, `eco` | | Pose l'attribut `quality`. Un nom inconnu avertit dans la console |
+| `setStereo(mode, separation = 0.035)` | `side-by-side`, `crossed`, `anaglyph`, `off` ; nombre | | Dessine la caméra de vue avec deux yeux. `separation` est la distance entre les yeux en fraction de la distance au modèle, bornée entre 0 et 0,2. Tout autre mode vaut `off` |
+| `explodeFromGround()` | | | Pour une animation d'assemblage : l'explosion radiale part du sol, pour qu'aucune pièce ne passe dessous. À appeler une fois le modèle chargé |
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await v.setLook('clay');
+await v.setClayColor('#e8b04a');
+await wait(1500);
+await v.setStereo('anaglyph', 0.05);
+await wait(2000);
+await v.setStereo('off');
+await v.setLook('color');
+```
+
+</Demo>
+
+## Caméra de vue
+
+La **caméra de vue** est celle qu'on oriente à la souris. Les angles sont en degrés.
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `getCamera()` | | `CameraState` | `{ target: [x, y, z], distance, yaw, pitch, fov }` |
+| `setCamera(camera)` | `Partial<CameraState>` | | Les champs omis gardent leur valeur |
+| `reframe()` | | | Recadre tout le modèle |
+
+```js
+// une plaque tournante
+let yaw = (await v.getCamera()).yaw;
+const turn = async () => { await v.setCamera({ yaw: (yaw += 0.5) }); requestAnimationFrame(turn); };
+turn();
+```
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+log(await v.getCamera());
+await v.setCamera({ yaw: 140, pitch: 20 });
+await wait(1800);
+await v.reframe();
+```
+
+</Demo>
+
+## Caméras de prise de vue et compositions
+
+Les **caméras de prise de vue** de la scène sont celles qui font les images et les vidéos. Elles viennent de la scène ou de l'archive ; vous pouvez en ajouter et les modifier.
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `shotCameras()` | | `ShotCamera[]` | |
+| `getShotCamera(i)` | indice | `ShotCamera` | Rejetée avec `no shooting camera i` |
+| `addShotCamera()` | | indice | Une nouvelle caméra, posée là où se trouve la caméra de vue |
+| `updateShotCamera(i, fields)` | indice, `Partial<ShotCamera>` | | `name`, `position`, `target`, `fov`, `space`, `dof`, `locked`. Les champs omis restent ; `id` ne peut pas changer. Rejetée si le résultat n'est pas une caméra |
+| `aimShotCamera(i)` | indice | | Pose la caméra `i` là où se trouve la caméra de vue |
+| `deleteShotCamera(i)` | indice | | |
+| `lookThrough(i)` | indice | | Dessine ce que voit la caméra `i`. Un **indice négatif** revient à la caméra de vue |
+| `setSplit(on)` | booléen | | Montre les caméras de prise de vue côte à côte (jusqu'à quatre) au lieu de la caméra de vue |
+| `compositions()` | | `{ id, name }[]` | Les images multi-caméras de la scène |
+| `lookComposition(id)` | chaîne | | Montre une composition ; `''` revient à la caméra de vue |
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const cameras = await v.shotCameras();
+log(cameras.map((c) => c.name));
+await v.lookThrough(Math.min(2, cameras.length - 1));
+await wait(2500);
+await v.lookThrough(-1);
+```
+
+</Demo>
+
+## Lecture
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `getState()` | | `ViewerState` | `{ backend, parts, step, steps, time, duration, playing, look, clayColor }` |
+| `getParts()` | | `PartInfo[]` | `{ id, part, color, step }` pour chaque pièce du modèle |
+| `pick(clientX, clientY)` | coordonnées de la page | `PickedPart` ou `null` | La pièce sous un point de la page, comme un événement souris donne `clientX` et `clientY`. Seules comptent les pièces de l'étape affichée. C'est la **caméra de vue** qui regarde, pas une caméra de prise de vue. `point` est dans l'espace LDraw du modèle (Y vers le bas) |
+| `getPerf()` | | `{ fps, drawMs }` | Images dessinées pendant la dernière seconde (0 au repos : le viewer ne dessine que quand quelque chose bouge) et temps de préparation de la dernière |
+| `setPerf(on)` | booléen | | Montre ou cache l'affichage de cadence |
+
+Essayez :
+
+<Demo>
+
+```js
+log(await v.getState());
+log((await v.getParts()).slice(0, 3));
+const r = v.getBoundingClientRect();
+log(await v.pick(r.left + r.width / 2, r.top + r.height / 2));
+```
+
+</Demo>
+
+## Images
+
+| Méthode | Paramètres | Résultat | Remarques |
+|---|---|---|---|
+| `capture(options)` | `{ camera?, type?, quality? }` | `Blob` | Une image de ce que montre le canevas. `camera` : regarder à travers cette caméra de prise de vue pour l'image, puis rendre la vue. `type` : `image/png` (défaut), `image/jpeg` ou `image/webp`. `quality` : de 0 à 1, pour les deux derniers |
+| `download(options)` | les mêmes, plus `filename` | `Blob` | Enregistre l'image en fichier (le navigateur la télécharge) et renvoie le Blob. Nom par défaut `tessera.png`, `tessera.jpg` ou `tessera.webp` |
+
+L'image est le canevas **tel que dessiné** : avec `quality="balanced"` ou `"eco"` elle est plus petite, remettez donc `quality` d'abord. Sa taille est celle du canevas en pixels d'appareil.
+
+```js
+const png = await v.capture({ camera: 0 });
+img.src = URL.createObjectURL(png);
+await v.download({ type: 'image/jpeg', quality: 0.9, filename: 'car.jpg' });
+```
+
+Essayez :
+
+<Demo>
+
+```js
+show(await v.capture());
+show(await v.capture({ camera: 0, type: 'image/jpeg', quality: 0.8 }));
+```
+
+</Demo>
+
+## Points d'accroche pour extensions
+
+| Membre | Remarques |
+|---|---|
+| `overlay` | Un élément posé sur le canevas qui laisse passer la souris. Dessinez-y votre propre couche |
+| `onFrame(fn)` | Appelle `fn({ begin, end })` après chaque image dessinée (instants de `performance.now()`). Renvoie une fonction qui l'arrête |
+| `viewer` | Le viewer WebAssembly lui-même, `null` tant qu'il n'est pas prêt : voir l'[API bas niveau](/tessera-engine/fr/viewer-api/low-level/) |
+
+`tessera-viewer-debug.js` (un fichier à part) s'en sert pour dessiner un panneau de débogage : `attachDebug(element, { corner })`.

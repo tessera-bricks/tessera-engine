@@ -1,0 +1,102 @@
+---
+title: "JavaScript API: attributes"
+description: "Every attribute of <tessera-viewer>."
+sidebar:
+  label: "Attributes"
+  order: 2
+---
+
+import Demo from '../../../components/Demo.astro';
+
+Set attributes in HTML, with `setAttribute`, or by reading `getAttribute`. The **Live** column says whether changing the attribute after the first load has an effect.
+
+## Source and library
+
+| Attribute | Value | Live | Meaning |
+|---|---|---|---|
+| `src` | URL | yes | A model (`.ldr`, `.mpd`, `.dat`) or a `.tsra` archive. Changing it loads another model and cancels the load in progress. A URL that ends in `.tsra` (before any `?` or `#`) is read as an archive: its model if it has one, then its setting, cameras and animation |
+| `ldraw` | URL | on each load | Where the LDraw library is served from. Default `/ldraw`. A trailing slash is ignored |
+| `manifest` | URL | on each load | The list of the library's files. Without it, each library file is looked for in `parts/`, then `p/`, then `models/` (a 404 per miss). With it, one request per file and no 404. Make it with `web/src/ldraw-manifest.sh /path/to/ldraw > ldraw-files.txt`. If it cannot be read, the viewer warns in the console and goes without |
+
+## What is shown
+
+These four dress the **first** model only. Later models keep what is on screen.
+
+| Attribute | Value | Live | Meaning |
+|---|---|---|---|
+| `stage` | a setting name | yes | A setting (sky, ground, lights): see `stagePresets()`. Empty or `none`: the plain backdrop. Changing it later applies it |
+| `environment` | URL of a `.hdr` | yes | A Radiance HDR panorama (equirectangular) used as sky, ambient light and reflections. A later `stage` replaces it |
+| `scene` | URL | yes | A scene file: setting, shooting cameras and animation |
+| `timeline` | URL | no | An animation (JSON saved by the Studio) |
+| `autoplay` | boolean | at each load | Starts the animation once the model is loaded. Every model that loads starts it |
+
+Try it:
+
+<Demo>
+
+```js
+const presets = await v.stagePresets();
+log(presets);
+v.setAttribute('stage', presets.includes('jungle') ? 'jungle' : presets[0]);
+```
+
+</Demo>
+
+## How the model is drawn
+
+| Attribute | Value | Live | Meaning |
+|---|---|---|---|
+| `look` | `color` (default), `clay`, `bfc`, `facets` | yes | `clay`: one flat colour (see `clay-color`); `bfc`: green front faces and red back faces, to check winding; `facets`: each face a different shade. An unknown value warns in the console |
+| `clay-color` | `#rrggbb` | yes | The colour of the clay look. Default `#d9d5cc` |
+| `edges` | `true` / `false` | yes | The outline lines, whatever the setting. **Left out**, they follow the setting: drawn on the plain backdrop, hidden in a setting |
+| `conditional` | `true` / `false` | yes | The conditional lines, same rule |
+
+`edges` and `conditional` count as `true` when present with any value other than `false`, so a bare `edges` turns them on.
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+for (const look of ['clay', 'bfc', 'facets', 'color']) {
+  v.setAttribute('look', look);
+  log(look);
+  await wait(1500);
+}
+v.setAttribute('edges', 'true');
+```
+
+</Demo>
+
+## Behaviour
+
+| Attribute | Value | Live | Meaning |
+|---|---|---|---|
+| `interactive` | `false` | yes | No mouse: no orbit, pan or zoom, and the canvas lets the pointer through |
+| `pick` | boolean | yes | A click on the model fires `tessera-pick`. A click is a press and release within 5 px and 500 ms |
+| `quality` | `quality` (default), `balanced`, `eco` | yes | For phones and batteries. See [Quality](/tessera-engine/web-viewer/#quality). Below `quality` the canvas follows at most 2 device pixels per CSS pixel. A picture saved from the canvas is as drawn: set `quality` back before capturing |
+| `perf` | boolean | yes | A small readout of the frame rate, the drawing time and the backend over the canvas. `perf="false"` hides it |
+| `backend` | `gl`, `webgpu` | no | `gl`: WebGL2. `webgpu`: WebGPU. Left out: WebGPU where it exists, except on WebKit |
+| `loader` | URL | no | The loading animation (an image). Default: `loader.svg` next to `tessera-viewer.js` |
+
+`backend` and `loader` are read once, when the element starts: set them before the element is connected.
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+v.setAttribute('perf', '');
+v.setAttribute('quality', 'eco');
+await wait(1200);
+log(await v.getPerf());
+v.setAttribute('quality', 'quality');
+```
+
+</Demo>
+
+## The loader
+
+Until the first model is shown, a dark panel covers the canvas with the animation and a line of text (`viewer…`, `model…`, `colors…`, `library: 128 files…`). On an error the text turns red and shows the message. It fades out on `tessera-ready`.

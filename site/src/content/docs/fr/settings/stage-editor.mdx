@@ -1,0 +1,61 @@
+---
+title: "Éditeur de décors"
+description: "Un viewer pleine page pour parcourir, modifier, enregistrer et partager un décor, sans modèle."
+sidebar:
+  order: 20
+---
+
+:::note
+Les pages de démo du viewer sont en anglais : les noms des boutons et des onglets ci-dessous sont ceux de l'écran.
+:::
+
+L'**éditeur de décors** est une page de la démo du viewer (dans les sources `web/src/demo/stage-editor.html`, à côté des autres pages de démo), [à ouvrir en ligne](/tessera-engine/viewer/demo/stage-editor.html) (`make demo` la sert en local) : le viewer occupe la page, la galerie des décors est à gauche et les réglages du décor à droite. Il n'a besoin d'aucun modèle : il sert à parcourir les décors, à en régler un, et à partager ou exporter le résultat en fichier JSON.
+
+Sans modèle, une seule brique donne l'échelle (le viewer ne dessine un décor qu'autour d'un modèle). La liste *model* au-dessus de la galerie choisit à la place un vrai modèle de `demo/models/`.
+
+## La galerie
+
+- **My settings** : les décors enregistrés dans ce navigateur.
+- **Provided** : les décors compilés dans le viewer (voir [le catalogue](/tessera-engine/fr/settings/)).
+- **More** : les dossiers de `scenes/` qui ne sont pas compilés, lus comme des fichiers de scène.
+
+Cliquez-en un pour l'afficher. Les flèches haut et bas ne sont pas liées ici : utilisez la liste.
+
+## Les panneaux
+
+Le panneau de droite est du HTML simple construit à partir des réglages que le décor déclare (`getStage().params`) : un onglet par onglet du panneau (**Sky**, **Ground**, **Structure**, **Render**), un repli par groupe, et dans chacun :
+
+| Réglage | Commande |
+|---|---|
+| Un nombre | Un curseur. Double-clic pour revenir à la valeur par défaut. |
+| Un choix (`options`) | Des boutons, un par option. |
+| Une couleur | Un sélecteur de couleur. |
+| *Advanced* | Replié sous « Advanced » dans son groupe. |
+
+Un réglage qui ne compte que pour certaines valeurs d'un autre (`show_when`) apparaît et disparaît avec lui, et un groupe avec un interrupteur (`<nom>_on`) éteint n'affiche que cet interrupteur. Un point après un nom signale une valeur différente de celle du décor. Chaque changement passe par `setStageParam(id, value)`.
+
+Un décor sans réglage propre (studio, salon d'exposition, plateau de cinéma, plaque de base) n'a rien dans le panneau : on l'ajuste avec les réglages communs du [Studio](/tessera-studio/fr/viewer/panels/#décor).
+
+## Enregistrer, exporter, importer, partager
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Save** | Garde le décor dans ce navigateur, sous le nom écrit au-dessus, dans *My settings*. |
+| **Export…** | Télécharge `<nom>.scene.json` : le décor en JSON, le format de `scenes/<nom>/scene.json` et de `getStage()`. |
+| **Import…** | Lit un fichier de décor (aussi par glisser-déposer sur la vue) : un décor seul, ou un fichier de scène du Studio (son décor est utilisé). |
+| **Copy link** | Copie un lien vers un décor *Provided* avec vos changements : `#stage=<nom>&p=<id>:<valeur>;<id>:<valeur>`. Seul ce qui diffère du décor est dans le lien. Pour tout autre décor, exportez le fichier. |
+| **Reset** | Retour aux valeurs d'origine du décor. |
+
+Le fichier exporté se charge dans le viewer avec `loadScene()`, se passe en `--stage` au Studio, ou se met dans `scenes/` pour apparaître dans *More*.
+
+## Par le code
+
+```js
+const viewer = document.querySelector('tessera-viewer');
+await viewer.setStage('jungle');
+const { params } = await viewer.getStage();           // les réglages que le décor déclare
+await viewer.setStageParam('relief_height', 20);      // true ; false pour un id inconnu
+const json = await viewer.getStage();                 // tout, prêt à enregistrer
+```
+
+`setStageParam` écrit la valeur du réglage et chaque propriété qu'il pilote, comme le fait la timeline pour une piste `params/<id>`.

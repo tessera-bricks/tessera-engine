@@ -1,0 +1,85 @@
+---
+title: "JavaScript API: data shapes"
+description: "The objects the API takes and returns."
+sidebar:
+  label: "Data shapes"
+  order: 5
+---
+
+import Demo from '../../../components/Demo.astro';
+
+The package ships the types (`tessera-viewer.d.ts`). They are reproduced here with what each field means.
+
+```ts
+interface CameraState {
+  target: [number, number, number];  // the point looked at (LDU, Y down)
+  distance: number;                  // from the target to the eye
+  yaw: number; pitch: number;        // degrees
+  fov: number;                       // field of view, degrees
+}
+
+interface ShotCamera {
+  id: string; name: string;
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  space: string;                     // see below
+  dof: { focus: number; aperture: number } | null;   // depth of field; null: none
+  locked: boolean;
+}
+
+interface ViewerState {
+  backend: string; parts: number;
+  step: number; steps: number;
+  time: number; duration: number;    // seconds
+  playing: boolean;
+  look: string; clayColor: string;   // '#rrggbb'
+}
+
+interface PartInfo   { id: number; part: string; color: number; step: number }
+interface PickedPart { id: number; part: string; color: number; step: number; distance: number; point: [number, number, number] }
+
+interface CaptureOptions  { camera?: number; type?: 'image/png' | 'image/jpeg' | 'image/webp'; quality?: number }
+interface DownloadOptions extends CaptureOptions { filename?: string }
+interface FrameTimes { begin: number; end: number }
+
+type Look = 'color' | 'clay' | 'bfc' | 'facets';
+type Quality = 'quality' | 'balanced' | 'eco';
+type StereoMode = 'side-by-side' | 'crossed' | 'anaglyph' | 'off';
+```
+
+## ShotCamera.space
+
+Where `position` is measured from:
+
+| `space` | Unit and origin |
+|---|---|
+| `model` (default) | In **model radii** from the model's centre: a camera at `[2.2, 1, 2.6]` stands about three radii away, whatever the model's size |
+| `world` | Absolute world units (LDU) |
+| `attached` | Like `model`, but in the model's own frame, so the camera turns with the model |
+
+`getShotCamera` may return more fields than listed here (the aiming of the camera); fields you do not send in `updateShotCamera` are never touched.
+
+Try it:
+
+<Demo>
+
+```js
+log((await v.shotCameras())[0]);
+log(await v.getCamera());
+```
+
+</Demo>
+
+## PartInfo and PickedPart
+
+- `id` is the identifier of the instance in the model.
+- `part` is the LDraw file name (`3001.dat`).
+- `color` is the LDraw colour code.
+- `step` is the build step in which the part appears.
+- `distance` (picks only) is the distance from the eye along the ray.
+- `point` (picks only) is where the ray hit, in the model's LDraw space (Y down).
+
+## The JSON documents
+
+`getTimeline()`, `getStage()` and the files `loadScene` / `loadTimeline` take are documented in [Files](/tessera-engine/files/), [Animation](/tessera-engine/animation/) and [Staging](/tessera-engine/staging/). `getStage()` includes `params`, the list of the parameters the setting declares: each has an `id`, a label, a range (`min`, `max`) or `options` or `color`, a `default`, and may have `tab`, `group`, `unit`, `advanced` and `show_when`. The page [Stage editor](/tessera-engine/settings/stage-editor/) builds a whole panel from them.

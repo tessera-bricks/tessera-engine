@@ -1,0 +1,138 @@
+---
+title: "API JavaScript : recettes"
+description: "Des exemples complets : commandes, désignation, images, animation et plusieurs viewers."
+sidebar:
+  label: "Recettes"
+  order: 7
+---
+
+import Demo from '../../../../components/Demo.astro';
+
+## Curseur d'étapes
+
+```html
+<tessera-viewer id="v" src="/models/car.mpd" ldraw="/ldraw" manifest="/ldraw-files.txt"></tessera-viewer>
+<input id="step" type="range" min="1" value="1" disabled>
+<script type="module">
+  import '/viewer/tessera-viewer.js';
+  const v = document.getElementById('v'), slider = document.getElementById('step');
+  v.addEventListener('tessera-ready', ({ detail }) => {
+    slider.max = detail.steps; slider.value = detail.steps; slider.disabled = false;
+  });
+  slider.oninput = () => v.setStep(Number(slider.value));
+</script>
+```
+
+## Commandes d'animation avec une barre de temps
+
+```js
+await v.whenReady();
+const { duration } = await v.getState();
+bar.max = duration;
+v.addEventListener('tessera-time', (e) => { bar.value = e.detail.time; });
+bar.oninput = async () => { await v.pause(); await v.seek(Number(bar.value)); };
+playButton.onclick = async () => ((await v.getState()).playing ? v.pause() : v.play());
+```
+
+## Cliquer pour identifier une pièce
+
+<Demo>
+
+```js
+v.setAttribute('pick', '');
+v.addEventListener('tessera-pick', async ({ detail }) => {
+  if (!detail.part) return;
+  log(detail.part);
+  await v.setStep(detail.part.step);
+});
+log('Click on a part.');
+```
+
+</Demo>
+
+## Des images de chaque caméra de prise de vue
+
+<Demo>
+
+```js
+const cameras = await v.shotCameras();
+for (const [i, camera] of cameras.slice(0, 3).entries()) {
+  log(camera.name);
+  show(await v.capture({ camera: i }));
+}
+```
+
+</Demo>
+
+## Une nouvelle caméra de prise de vue depuis la vue actuelle
+
+```js
+// bougez la vue à la souris ou avec setCamera(), puis :
+const i = await v.addShotCamera();         // posée là où se trouve la caméra de vue
+await v.updateShotCamera(i, { name: 'Hero', fov: 28, dof: { focus: 1.0, aperture: 2.8 } });
+await v.lookThrough(i);
+```
+
+## Un autre décor, réglé
+
+<Demo>
+
+```js
+const presets = await v.stagePresets();
+log(presets);
+await v.setStage(presets.includes('jungle') ? 'jungle' : presets[0]);
+const { params } = await v.getStage();
+const p = params.find((q) => q.min !== undefined);
+log(p ? `${p.id}: ${p.min} to ${p.max}` : 'no numeric parameter');
+if (p) log(await v.setStageParam(p.id, p.max));
+```
+
+</Demo>
+
+## Changer le rendu depuis un menu
+
+```js
+select.onchange = () => v.setLook(select.value);          // color | clay | bfc | facets
+clayColor.oninput = () => v.setClayColor(clayColor.value); // '#rrggbb'
+```
+
+## 3D en vision croisée
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await v.setStereo('crossed', 0.04);
+await wait(3000);
+await v.setStereo('off');
+```
+
+</Demo>
+
+## Deux viewers sur une même page
+
+Le module wasm est chargé une fois et partagé : un second viewer ne coûte que son moteur de rendu.
+
+```html
+<tessera-viewer src="/models/a.mpd" ldraw="/ldraw" look="clay" style="height:300px"></tessera-viewer>
+<tessera-viewer src="/models/b.mpd" ldraw="/ldraw" stage="studio" style="height:300px"></tessera-viewer>
+```
+
+## Tout attendre, avec un délai et un message
+
+```js
+const v = document.querySelector('tessera-viewer');
+const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('trop lent')), 30000));
+try {
+  await Promise.race([v.whenReady(), timeout]);
+} catch (e) {
+  banner.textContent = `Le viewer n'a pas pu démarrer : ${e.message}`;
+}
+```
+
+## Retirer le viewer
+
+```js
+v.destroy();   // libère les ressources GPU ; l'élément n'est plus utilisable
+v.remove();
+```

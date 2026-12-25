@@ -1,0 +1,87 @@
+---
+title: "API JavaScript : événements"
+description: "Les événements émis par <tessera-viewer>."
+sidebar:
+  label: "Événements"
+  order: 4
+---
+
+import Demo from '../../../../components/Demo.astro';
+
+Les événements sont des `CustomEvent` émis sur l'élément. Ils ne remontent pas : ajoutez l'écouteur à l'élément.
+
+```js
+v.addEventListener('tessera-ready', (e) => console.log(e.detail.parts, 'pièces en', e.detail.ms, 'ms'));
+```
+
+| Événement | Quand | `detail` |
+|---|---|---|
+| `tessera-progress` | Pendant le chargement | `{ phase, files?, requested? }` |
+| `tessera-ready` | Un modèle est affiché. À nouveau pour chaque modèle chargé | `{ backend, parts, steps, ms }` |
+| `tessera-error` | Le chargement a échoué | `{ message }` |
+| `tessera-time` | Pendant la lecture d'une animation, environ 10 fois par seconde | `{ time, duration }` (secondes) |
+| `tessera-pick` | Un clic sur le modèle, avec l'attribut `pick` | `{ part, x, y }` |
+
+## tessera-progress
+
+`phase` vaut :
+
+| Phase | Sens |
+|---|---|
+| `wasm` | Le module du viewer se charge (une fois par page) |
+| `model` | Le modèle ou l'archive se charge, puis les couleurs |
+| `library` | Des fichiers de bibliothèque sont récupérés. `files` : combien sont arrivés, `requested` : combien demandés jusqu'ici |
+| `environment` | Un panorama HDR se charge |
+
+Servez-vous-en pour votre propre barre de progression ; le chargeur intégré affiche déjà le texte.
+
+## tessera-ready
+
+`backend` est le nom du moteur graphique (WebGPU ou WebGL), `parts` le nombre de pièces, `steps` le nombre d'étapes de montage, `ms` la durée du chargement.
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+v.addEventListener('tessera-progress', (e) => log(e.detail));
+v.addEventListener('tessera-ready', (e) => log(e.detail));
+v.addEventListener('tessera-time', (e) => log(e.detail));
+await v.seek(0);
+await v.play();
+await wait(1500);
+await v.pause();
+```
+
+</Demo>
+
+## tessera-error
+
+`message` est le texte de l'erreur (`url: 404`, une panne GPU, une archive illisible). Le chargeur l'affiche. Ensuite, `whenReady()` est rejetée jusqu'à ce qu'un nouveau chargement réussisse.
+
+## tessera-pick
+
+`part` est un `PickedPart` (`{ id, part, color, step, distance, point }`) ou `null` quand le clic n'a touché aucune pièce. `x` et `y` sont les coordonnées de page du clic (`clientX`, `clientY`).
+
+```js
+v.setAttribute('pick', '');
+v.addEventListener('tessera-pick', ({ detail }) => {
+  info.textContent = detail.part ? `${detail.part.part} (couleur ${detail.part.color}, étape ${detail.part.step})` : 'rien';
+});
+```
+
+Un glissement n'est pas un clic : tourner autour du modèle ne l'émet pas. Sans l'attribut `pick`, appelez vous-même `pick(x, y)`.
+
+Essayez :
+
+<Demo>
+
+```js
+v.setAttribute('pick', '');
+v.addEventListener('tessera-pick', (e) => log(e.detail.part ?? 'nothing there'));
+log('Click on the model.');
+```
+
+</Demo>
+

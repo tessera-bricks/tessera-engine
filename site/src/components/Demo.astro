@@ -1,0 +1,100 @@
+---
+// A runnable example: the code block given as content, a "Run" button, and a live <tessera-viewer> showing the Defender.
+// The viewer loads only when asked. In the code, `v` is the element, `log(x)` prints a value and `show(blob)` shows a picture.
+// The library is the small one published with the demo (web/demo-library: only the files the Defender needs), so it works from
+// the same host as the pages. PUBLIC_LDRAW_URL / PUBLIC_LDRAW_MANIFEST point at another one; PUBLIC_DEMOS=off shows the code only.
+const { height = 360, label } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const viewer = import.meta.env.PUBLIC_VIEWER_URL ?? `${base}/viewer/`;
+const ldraw = import.meta.env.PUBLIC_LDRAW_URL ?? `${viewer}demo/ldraw`;
+const manifest = import.meta.env.PUBLIC_LDRAW_MANIFEST ?? `${viewer}demo/ldraw-files.txt`;
+const model = `${viewer}demo/models/42110_Range_Roger_Defender.tsra`;
+const fr = Astro.url.pathname.startsWith(`${base}/fr/`);
+const t = fr
+  ? { load: 'Charger le viewer', run: 'Exécuter', reset: 'Réinitialiser', off: "La démo en ligne est coupée pour l'instant : le code ci-dessous s'exécute avec `make docs` en local.", title: label ?? 'Essayer avec le Defender' }
+  : { load: 'Load the viewer', run: 'Run', reset: 'Reset', off: 'The live demo is switched off for now: the code below runs with `make docs` locally.', title: label ?? 'Try it with the Defender' };
+const enabled = import.meta.env.PUBLIC_DEMOS !== 'off';
+---
+<div class="tv-demo" data-enabled={enabled} data-viewer={viewer} data-model={model} data-ldraw={ldraw} data-manifest={manifest} data-load={t.load}>
+  <div class="tv-title">{t.title}</div>
+  {enabled && <div class="tv-stage" style={`height:${height}px`}><button type="button" class="tv-start">{t.load}</button></div>}
+  {!enabled && <p class="tv-off">{t.off}</p>}
+  <div class="tv-code"><slot /></div>
+  {enabled && <div class="tv-bar"><button type="button" class="tv-run">{t.run}</button><button type="button" class="tv-reset">{t.reset}</button></div>}
+  {enabled && <div class="tv-out" aria-live="polite"></div>}
+</div>
+
+<script>
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  let module: Promise<unknown> | null = null;
+
+  for (const root of document.querySelectorAll<HTMLElement>('.tv-demo[data-enabled="true"]')) {
+    const stage = root.querySelector<HTMLElement>('.tv-stage')!;
+    const out = root.querySelector<HTMLElement>('.tv-out')!;
+    const run = root.querySelector<HTMLButtonElement>('.tv-run')!;
+    let viewer: any = null;
+
+    const line = (text: string, error = false) => {
+      const p = document.createElement('div');
+      if (error) p.className = 'tv-err';
+      p.textContent = text;
+      out.append(p);
+      while (out.childElementCount > 60) out.firstElementChild!.remove();
+      out.scrollTop = out.scrollHeight;
+    };
+    const format = (x: unknown) => (typeof x === 'string' ? x : JSON.stringify(x, null, 1)?.replace(/\n\s*/g, ' ') ?? String(x));
+
+    const start = async () => {
+      if (viewer) return viewer;
+      const d = root.dataset;
+      module ??= import(/* @vite-ignore */ `${d.viewer}tessera-viewer.js`);
+      await module;
+      const v = document.createElement('tessera-viewer') as any;
+      v.setAttribute('src', d.model!);
+      v.setAttribute('ldraw', d.ldraw!);
+      if (d.manifest) v.setAttribute('manifest', d.manifest);
+      v.style.cssText = 'width:100%;height:100%';
+      stage.replaceChildren(v);
+      viewer = v;
+      return v;
+    };
+
+    const code = () => {
+      const copy = root.querySelector<HTMLElement>('.tv-code [data-code]');
+      return copy ? copy.dataset.code!.replace(/\u007f/g, '\n') : root.querySelector('.tv-code pre')?.textContent ?? '';
+    };
+
+    const execute = async () => {
+      run.disabled = true;
+      try {
+        const v = await start();
+        await v.whenReady();
+        const show = (blob: Blob) => {
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(blob);
+          out.append(img);
+        };
+        const result = await new AsyncFunction('v', 'log', 'show', code())(v, (x: unknown) => line(format(x)), show);
+        if (result !== undefined) line(format(result));
+      } catch (e) {
+        line(String((e as Error)?.message ?? e), true);
+      } finally {
+        run.disabled = false;
+      }
+    };
+
+    root.querySelector('.tv-start')?.addEventListener('click', () => start().catch((e) => line(String(e), true)));
+    run.addEventListener('click', execute);
+    root.querySelector('.tv-reset')?.addEventListener('click', () => {
+      viewer?.destroy?.();
+      viewer = null;
+      out.replaceChildren();
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tv-start';
+      b.textContent = root.dataset.load!;
+      b.addEventListener('click', () => start().catch((e) => line(String(e), true)));
+      stage.replaceChildren(b);
+    });
+  }
+</script>

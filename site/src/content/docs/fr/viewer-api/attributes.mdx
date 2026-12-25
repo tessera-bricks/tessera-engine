@@ -1,0 +1,102 @@
+---
+title: "API JavaScript : attributs"
+description: "Tous les attributs de <tessera-viewer>."
+sidebar:
+  label: "Attributs"
+  order: 2
+---
+
+import Demo from '../../../../components/Demo.astro';
+
+Posez les attributs en HTML, avec `setAttribute`, ou lisez-les avec `getAttribute`. La colonne **Dynamique** dit si changer l'attribut après le premier chargement a un effet.
+
+## Source et bibliothèque
+
+| Attribut | Valeur | Dynamique | Sens |
+|---|---|---|---|
+| `src` | URL | oui | Un modèle (`.ldr`, `.mpd`, `.dat`) ou une archive `.tsra`. Le changer charge un autre modèle et annule le chargement en cours. Une URL qui se termine par `.tsra` (avant tout `?` ou `#`) est lue comme une archive : son modèle s'il en a un, puis son décor, ses caméras et son animation |
+| `ldraw` | URL | à chaque chargement | D'où est servie la bibliothèque LDraw. Par défaut `/ldraw`. Une barre oblique finale est ignorée |
+| `manifest` | URL | à chaque chargement | La liste des fichiers de la bibliothèque. Sans elle, chaque fichier est cherché dans `parts/`, puis `p/`, puis `models/` (un 404 par échec). Avec elle, une requête par fichier et aucun 404. Faites-la avec `web/src/ldraw-manifest.sh /chemin/vers/ldraw > ldraw-files.txt`. Si elle est illisible, le viewer le signale dans la console et continue sans |
+
+## Ce qui est montré
+
+Ces quatre-là habillent **le premier** modèle seulement. Les modèles suivants gardent ce qui est à l'écran.
+
+| Attribut | Valeur | Dynamique | Sens |
+|---|---|---|---|
+| `stage` | un nom de décor | oui | Un décor (ciel, sol, lumières) : voir `stagePresets()`. Vide ou `none` : le fond uni. Le changer plus tard l'applique |
+| `environment` | URL d'un `.hdr` | oui | Un panorama HDR Radiance (équirectangulaire) utilisé comme ciel, lumière ambiante et reflets. Un `stage` ultérieur le remplace |
+| `scene` | URL | oui | Un fichier de scène : décor, caméras de prise de vue et animation |
+| `timeline` | URL | non | Une animation (JSON enregistré par le Studio) |
+| `autoplay` | booléen | à chaque chargement | Lance l'animation une fois le modèle chargé. Chaque modèle qui se charge la lance |
+
+Essayez :
+
+<Demo>
+
+```js
+const presets = await v.stagePresets();
+log(presets);
+v.setAttribute('stage', presets.includes('jungle') ? 'jungle' : presets[0]);
+```
+
+</Demo>
+
+## Comment le modèle est dessiné
+
+| Attribut | Valeur | Dynamique | Sens |
+|---|---|---|---|
+| `look` | `color` (défaut), `clay`, `bfc`, `facets` | oui | `clay` : une seule couleur unie (voir `clay-color`) ; `bfc` : faces avant vertes et faces arrière rouges, pour vérifier l'orientation ; `facets` : chaque face d'une teinte différente. Une valeur inconnue avertit dans la console |
+| `clay-color` | `#rrggbb` | oui | La couleur du rendu argile. Défaut `#d9d5cc` |
+| `edges` | `true` / `false` | oui | Les arêtes, quel que soit le décor. **Absent**, elles suivent le décor : dessinées sur le fond uni, cachées dans un décor |
+| `conditional` | `true` / `false` | oui | Les arêtes conditionnelles, même règle |
+
+`edges` et `conditional` valent `true` quand ils sont présents avec une valeur autre que `false` : un `edges` seul les active.
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+for (const look of ['clay', 'bfc', 'facets', 'color']) {
+  v.setAttribute('look', look);
+  log(look);
+  await wait(1500);
+}
+v.setAttribute('edges', 'true');
+```
+
+</Demo>
+
+## Comportement
+
+| Attribut | Valeur | Dynamique | Sens |
+|---|---|---|---|
+| `interactive` | `false` | oui | Pas de souris : ni rotation, ni déplacement, ni zoom, et le canevas laisse passer le pointeur |
+| `pick` | booléen | oui | Un clic sur le modèle émet `tessera-pick`. Un clic est un appui et un relâchement à moins de 5 px et 500 ms |
+| `quality` | `quality` (défaut), `balanced`, `eco` | oui | Pour les téléphones et les batteries. Voir [Qualité](/tessera-engine/fr/web-viewer/#quality). En dessous de `quality`, le canevas suit au plus 2 pixels d'appareil par pixel CSS. Une image enregistrée depuis le canevas est telle que dessinée : remettez `quality` avant de capturer |
+| `perf` | booléen | oui | Un petit affichage de la cadence, du temps de dessin et du moteur sur le canevas. `perf="false"` le masque |
+| `backend` | `gl`, `webgpu` | non | `gl` : WebGL2. `webgpu` : WebGPU. Absent : WebGPU là où il existe, sauf sur WebKit |
+| `loader` | URL | non | L'animation de chargement (une image). Par défaut : `loader.svg` à côté de `tessera-viewer.js` |
+
+`backend` et `loader` sont lus une seule fois, au démarrage de l'élément : posez-les avant de connecter l'élément.
+
+Essayez :
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+v.setAttribute('perf', '');
+v.setAttribute('quality', 'eco');
+await wait(1200);
+log(await v.getPerf());
+v.setAttribute('quality', 'quality');
+```
+
+</Demo>
+
+## Le chargeur
+
+Tant que le premier modèle n'est pas affiché, un panneau sombre couvre le canevas avec l'animation et une ligne de texte (`viewer…`, `model…`, `colors…`, `library: 128 files…`). En cas d'erreur, le texte devient rouge et affiche le message. Il s'efface à `tessera-ready`.

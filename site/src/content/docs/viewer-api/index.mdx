@@ -1,0 +1,102 @@
+---
+title: "JavaScript API: overview"
+description: "The <tessera-viewer> element: install, first page, lifecycle and conventions."
+sidebar:
+  label: "Overview"
+  order: 1
+---
+
+import Demo from '../../../components/Demo.astro';
+
+The viewer is an HTML element, `<tessera-viewer>`, that draws a brick model with WebGPU (or WebGL2). It has no interface of its own beyond a loading animation: your page decides what to build around it (buttons, a timeline, a menu) and drives it through **attributes**, **methods** and **events**.
+
+| Page | Holds |
+|---|---|
+| [Attributes](/tessera-engine/viewer-api/attributes/) | Every attribute, its default and whether changing it later has an effect |
+| [Methods](/tessera-engine/viewer-api/methods/) | Every method, with parameters, result and errors |
+| [Events](/tessera-engine/viewer-api/events/) | `tessera-ready`, `tessera-progress`, `tessera-error`, `tessera-time`, `tessera-pick` |
+| [Data shapes](/tessera-engine/viewer-api/types/) | The objects the API takes and returns (TypeScript types) |
+| [Iframe and postMessage](/tessera-engine/viewer-api/iframe/) | Driving the viewer from another page |
+| [Recipes](/tessera-engine/viewer-api/recipes/) | Complete examples |
+| [Low-level API](/tessera-engine/viewer-api/low-level/) | The WebAssembly `Viewer` and the library loader, without the element |
+
+## Install
+
+With npm, the package `@tessera/viewer` holds the element, its types, the wasm and the loader:
+
+```sh
+npm install @tessera/viewer
+```
+
+```js
+import '@tessera/viewer';   // defines <tessera-viewer>
+```
+
+Or from the files of `web/dist` (see [Web viewer](/tessera-engine/web-viewer/) to build them):
+
+```html
+<script type="module" src="/viewer/tessera-viewer.js"></script>
+```
+
+The LDraw parts library is **not** in the package (its licence is CC BY 2.0, © LDraw.org). Point the `ldraw` attribute at a server that serves `LDConfig.ldr`, `parts/` and `p/`. A server on another origin must send CORS headers (`Access-Control-Allow-Origin`).
+
+## First page
+
+```html
+<tessera-viewer id="v"
+  src="/models/car.mpd"
+  ldraw="https://example.org/ldraw"
+  manifest="https://example.org/ldraw-files.txt"
+  stage="studio"
+  style="width: 100%; height: 480px"></tessera-viewer>
+
+<script type="module">
+  import '/viewer/tessera-viewer.js';
+  const v = document.getElementById('v');
+  v.addEventListener('tessera-ready', (e) => console.log(e.detail));  // { backend, parts, steps, ms }
+  await v.whenReady();
+  await v.setLook('clay');
+</script>
+```
+
+The element is `display: block` with a minimum height of 120 px: give it a size with CSS.
+
+Try it:
+
+<Demo>
+
+```js
+log(await v.getState());
+await v.setLook('clay');
+```
+
+</Demo>
+
+## Lifecycle
+
+1. The element is connected. The wasm module is loaded **once for the whole page**, however many viewers there are, and the `tessera-progress` event reports `phase: 'wasm'`.
+2. The renderer is created (WebGPU, or WebGL2 where the `backend` attribute or the browser asks for it).
+3. The model named by `src` is loaded: the colours (`LDConfig.ldr`), then the library files it needs, fetched in batches until nothing is missing (`phase: 'model'`, then `'library'`).
+4. For the **first** model only, the attributes `stage`, `environment`, `scene` and `timeline` are applied. Later models keep what is on screen.
+5. `edges`, `conditional`, `look` and `clay-color` are applied, `autoplay` starts the animation, the loader fades out and `tessera-ready` fires.
+
+Changing `src` afterwards loads another model; a newer load cancels the one in progress. `tessera-ready` fires again for every model.
+
+If something fails (a 404 on the model, a network error, no GPU), the loader shows the message, `tessera-error` fires and `whenReady()` rejects. Setting `src` again starts over.
+
+## Conventions
+
+- **Every method returns a Promise** and waits for the viewer to be ready first. It rejects if loading failed or if the element was destroyed. You can call methods straight after creating the element.
+- After each method the viewer redraws. It draws **only when something changes** (a method, the mouse, an animation playing); a still scene costs nothing. It also stops while the element is off screen.
+- Angles are in **degrees**. Positions of the model are in **LDraw units** (LDU, Y pointing down), except where a shooting camera says otherwise (see [Data shapes](/tessera-engine/viewer-api/types/)).
+- Colours are `#rrggbb` strings, `rrggbb` strings or numbers `0xRRGGBB`, unless stated otherwise.
+- Methods that take a JSON document accept the **text or an object** (`loadTimeline`, `loadScene`).
+- Events are `CustomEvent`s fired on the element. They do not bubble: listen on the element itself.
+
+## Interaction
+
+The mouse is on by default: left button drags to **orbit**; right or middle button, or Shift + left, **pans**; the wheel **zooms**; two fingers pinch to zoom. `interactive="false"` turns all of this off and lets the mouse through to your page.
+
+## Browsers
+
+WebGPU where there is one, WebGL2 otherwise. On WebKit (Safari, and every browser on an iPhone) the viewer takes WebGL2 by default because it draws large models much faster there. Force a choice with `backend="gl"` or `backend="webgpu"`.

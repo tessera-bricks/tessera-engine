@@ -1,0 +1,87 @@
+---
+title: "JavaScript API: events"
+description: "The events <tessera-viewer> fires."
+sidebar:
+  label: "Events"
+  order: 4
+---
+
+import Demo from '../../../components/Demo.astro';
+
+Events are `CustomEvent`s fired on the element. They do not bubble: add the listener to the element.
+
+```js
+v.addEventListener('tessera-ready', (e) => console.log(e.detail.parts, 'parts in', e.detail.ms, 'ms'));
+```
+
+| Event | When | `detail` |
+|---|---|---|
+| `tessera-progress` | While loading | `{ phase, files?, requested? }` |
+| `tessera-ready` | A model is shown. Again for every model loaded | `{ backend, parts, steps, ms }` |
+| `tessera-error` | Loading failed | `{ message }` |
+| `tessera-time` | While an animation plays, about 10 times a second | `{ time, duration }` (seconds) |
+| `tessera-pick` | A click on the model, with the `pick` attribute | `{ part, x, y }` |
+
+## tessera-progress
+
+`phase` is one of:
+
+| Phase | Meaning |
+|---|---|
+| `wasm` | The viewer module is loading (once per page) |
+| `model` | The model or the archive is loading, then the colours |
+| `library` | Library files are being fetched. `files`: how many arrived, `requested`: how many asked so far |
+| `environment` | An HDR panorama is loading |
+
+Use it to drive your own progress bar; the built-in loader already shows the text.
+
+## tessera-ready
+
+`backend` is the name of the graphics backend (WebGPU or WebGL), `parts` the number of parts, `steps` the number of build steps, `ms` the time the load took.
+
+Try it:
+
+<Demo>
+
+```js
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+v.addEventListener('tessera-progress', (e) => log(e.detail));
+v.addEventListener('tessera-ready', (e) => log(e.detail));
+v.addEventListener('tessera-time', (e) => log(e.detail));
+await v.seek(0);
+await v.play();
+await wait(1500);
+await v.pause();
+```
+
+</Demo>
+
+## tessera-error
+
+`message` is the error text (`url: 404`, a GPU failure, an unreadable archive). The loader shows it. After this, `whenReady()` rejects until a new load succeeds.
+
+## tessera-pick
+
+`part` is a `PickedPart` (`{ id, part, color, step, distance, point }`) or `null` when the click hit no part. `x` and `y` are the page coordinates of the click (`clientX`, `clientY`).
+
+```js
+v.setAttribute('pick', '');
+v.addEventListener('tessera-pick', ({ detail }) => {
+  info.textContent = detail.part ? `${detail.part.part} (colour ${detail.part.color}, step ${detail.part.step})` : 'nothing';
+});
+```
+
+A drag is not a click: orbiting does not fire it. Without the `pick` attribute use `pick(x, y)` yourself.
+
+Try it:
+
+<Demo>
+
+```js
+v.setAttribute('pick', '');
+v.addEventListener('tessera-pick', (e) => log(e.detail.part ?? 'nothing there'));
+log('Click on the model.');
+```
+
+</Demo>
+

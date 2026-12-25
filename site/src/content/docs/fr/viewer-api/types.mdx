@@ -1,0 +1,85 @@
+---
+title: "API JavaScript : formes des données"
+description: "Les objets que l'API prend et renvoie."
+sidebar:
+  label: "Formes des données"
+  order: 5
+---
+
+import Demo from '../../../../components/Demo.astro';
+
+Le paquet fournit les types (`tessera-viewer.d.ts`). Ils sont reproduits ici avec le sens de chaque champ.
+
+```ts
+interface CameraState {
+  target: [number, number, number];  // le point regardé (LDU, Y vers le bas)
+  distance: number;                  // de la cible à l'œil
+  yaw: number; pitch: number;        // degrés
+  fov: number;                       // champ de vision, degrés
+}
+
+interface ShotCamera {
+  id: string; name: string;
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  space: string;                     // voir plus bas
+  dof: { focus: number; aperture: number } | null;   // profondeur de champ ; null : aucune
+  locked: boolean;
+}
+
+interface ViewerState {
+  backend: string; parts: number;
+  step: number; steps: number;
+  time: number; duration: number;    // secondes
+  playing: boolean;
+  look: string; clayColor: string;   // '#rrggbb'
+}
+
+interface PartInfo   { id: number; part: string; color: number; step: number }
+interface PickedPart { id: number; part: string; color: number; step: number; distance: number; point: [number, number, number] }
+
+interface CaptureOptions  { camera?: number; type?: 'image/png' | 'image/jpeg' | 'image/webp'; quality?: number }
+interface DownloadOptions extends CaptureOptions { filename?: string }
+interface FrameTimes { begin: number; end: number }
+
+type Look = 'color' | 'clay' | 'bfc' | 'facets';
+type Quality = 'quality' | 'balanced' | 'eco';
+type StereoMode = 'side-by-side' | 'crossed' | 'anaglyph' | 'off';
+```
+
+## ShotCamera.space
+
+D'où se mesure `position` :
+
+| `space` | Unité et origine |
+|---|---|
+| `model` (défaut) | En **rayons du modèle** à partir du centre du modèle : une caméra en `[2.2, 1, 2.6]` se tient à environ trois rayons, quelle que soit la taille du modèle |
+| `world` | En unités du monde absolues (LDU) |
+| `attached` | Comme `model`, mais dans le repère propre du modèle : la caméra tourne avec le modèle |
+
+`getShotCamera` peut renvoyer plus de champs que ceux listés ici (la visée de la caméra) ; les champs que vous n'envoyez pas à `updateShotCamera` ne sont jamais touchés.
+
+Essayez :
+
+<Demo>
+
+```js
+log((await v.shotCameras())[0]);
+log(await v.getCamera());
+```
+
+</Demo>
+
+## PartInfo et PickedPart
+
+- `id` est l'identifiant de l'instance dans le modèle.
+- `part` est le nom de fichier LDraw (`3001.dat`).
+- `color` est le code couleur LDraw.
+- `step` est l'étape de montage où la pièce apparaît.
+- `distance` (désignation seulement) est la distance depuis l'œil le long du rayon.
+- `point` (désignation seulement) est l'endroit touché par le rayon, dans l'espace LDraw du modèle (Y vers le bas).
+
+## Les documents JSON
+
+`getTimeline()`, `getStage()` et les fichiers que prennent `loadScene` / `loadTimeline` sont documentés dans [Fichiers](/tessera-engine/fr/files/), [Animation](/tessera-engine/fr/animation/) et [Mise en scène](/tessera-engine/fr/staging/) (pages techniques en anglais). `getStage()` contient `params`, la liste des paramètres que le décor déclare : chacun a un `id`, un libellé, une plage (`min`, `max`) ou des `options` ou `color`, un `default`, et peut avoir `tab`, `group`, `unit`, `advanced` et `show_when`. La page [Éditeur de décors](/tessera-engine/fr/settings/stage-editor/) construit un panneau entier à partir d'eux.

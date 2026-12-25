@@ -1,0 +1,35 @@
+/* Same layout as the Studio documentation: a narrower table of contents on the right, a fixed, narrower sidebar on the left,
+   and fluid content (no reading-width cap) on the documentation pages only: the home page keeps Starlight's width. */
+@media (min-width: 72rem) {
+  .right-sidebar-container { width: 13.5rem; }
+  .right-sidebar { width: 13.5rem; }
+  .right-sidebar-panel { padding-inline: 1rem; }
+  starlight-toc a, .right-sidebar-panel a { display: block; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; padding-block: .25rem; }
+}
+starlight-toc a { overflow: visible; text-overflow: clip; }
+/* the container of the table of contents followed the sidebar width: let it fill the narrower column */
+.right-sidebar .sl-container { width: auto; max-width: none; }
+
+:root { --sl-sidebar-width: 15rem; }
+:root:not([data-has-hero]) { --sl-content-width: 100%; }
+@media (min-width: 50rem) { .sidebar-pane { width: 15rem; } }
+html:not([data-has-hero]) .main-pane .sl-container, html:not([data-has-hero]) .main-pane main { max-width: none; }
+html:not([data-has-hero]) .content-panel .sl-container { max-width: none; }
+html:not([data-has-hero]) .sl-markdown-content { max-width: none; }
+html[data-has-hero] .main-pane > .sl-container, html[data-has-hero] main { --sl-content-pad-x: 1.5rem; }
+
+/* Runnable examples (Demo component) */
+.tv-demo { margin: 1.5rem 0 2rem; border: 1px solid var(--sl-color-gray-5); border-radius: .75rem; overflow: hidden; }
+.tv-demo .tv-title { padding: .5rem .9rem; font-size: .85rem; font-weight: 600; color: var(--sl-color-gray-2); background: var(--sl-color-gray-6); border-bottom: 1px solid var(--sl-color-gray-5); }
+.tv-demo .tv-stage { position: relative; display: grid; place-items: center; background: #14161a; }
+.tv-demo .tv-start, .tv-demo .tv-bar button { cursor: pointer; font: inherit; font-size: .9rem; padding: .4rem .9rem; border-radius: .5rem; border: 1px solid var(--sl-color-gray-4); background: var(--sl-color-gray-6); color: var(--sl-color-white); }
+.tv-demo .tv-bar button:first-child { background: var(--sl-color-accent); border-color: var(--sl-color-accent); color: var(--sl-color-black); }
+.tv-demo .tv-bar button:disabled { opacity: .5; cursor: wait; }
+.tv-demo .tv-code { padding: 0 .75rem; }
+.tv-demo .tv-code .expressive-code { margin: .5rem 0; }
+.tv-demo .tv-bar { display: flex; gap: .5rem; padding: 0 .9rem .75rem; }
+.tv-demo .tv-out { max-height: 14rem; overflow: auto; padding: .5rem .9rem; font: .8rem/1.4 var(--sl-font-mono); background: var(--sl-color-gray-6); border-top: 1px solid var(--sl-color-gray-5); white-space: pre-wrap; }
+.tv-demo .tv-out:empty { display: none; }
+.tv-demo .tv-out img { display: block; max-width: 100%; margin: .4rem 0; border-radius: .4rem; }
+.tv-demo .tv-err { color: #ff8a80; }
+.tv-demo .tv-off { margin: 0; padding: .6rem .9rem; font-size: .85rem; color: var(--sl-color-gray-3); }

@@ -1,0 +1,57 @@
+---
+title: "Stage editor"
+description: "A full-page viewer to browse, edit, save and share a setting, without a model."
+sidebar:
+  order: 20
+---
+
+The **stage editor** is a page of the viewer demo (in the sources `web/src/demo/stage-editor.html`, next to the other demo pages), [open it online](/tessera-engine/viewer/demo/stage-editor.html) (`make demo` serves it locally): the viewer fills the page, the gallery of settings is on the left and the parameters of the setting on the right. It needs no model, so it serves to browse the settings, to tune one, and to share or export the result as a JSON file.
+
+Without a model, a single brick stands in to give the scale (the viewer draws a setting only around a model). The *model* list above the gallery picks a real model of `demo/models/` instead.
+
+## The gallery
+
+- **My settings**: the settings you saved in this browser.
+- **Provided**: the settings compiled into the viewer (see [the catalogue](/tessera-engine/settings/)).
+- **More**: the folders of `scenes/` that are not compiled in, read as scene files.
+
+Click one to show it. The up and down arrows are not bound here: use the list.
+
+## The panels
+
+The panel on the right is plain HTML built from the parameters the setting declares (`getStage().params`): one tab per panel tab (**Sky**, **Ground**, **Structure**, **Render**), one fold per group, and inside each:
+
+| Parameter | Control |
+|---|---|
+| A number | A slider. Double-click it to go back to the default. |
+| A choice (`options`) | Buttons, one per option. |
+| A colour | A colour picker. |
+| *Advanced* | Folded under “Advanced” in its group. |
+
+A parameter that matters only for some values of another one (`show_when`) appears and disappears with it, and a group with a switch (`<name>_on`) that is off shows only that switch. A dot after a name means the value differs from the setting's own. Every change goes through `setStageParam(id, value)`.
+
+A setting without parameters of its own (studio, showroom, film stage, baseplate) has nothing in the panel: those are adjusted with the common controls of the [Studio](/tessera-studio/viewer/panels/#setting).
+
+## Save, export, import, share
+
+| Button | What it does |
+|---|---|
+| **Save** | Keeps the setting in this browser under the name written above, in *My settings*. |
+| **Export…** | Downloads `<name>.scene.json`: the setting as JSON, the format of `scenes/<name>/scene.json` and of `getStage()`. |
+| **Import…** | Reads a setting file (also by dropping it on the view): a bare setting, or a scene file of the Studio (its setting is used). |
+| **Copy link** | Copies a link to a *provided* setting with your changes: `#stage=<name>&p=<id>:<value>;<id>:<value>`. Only what differs from the setting is in the link. For any other setting, export the file. |
+| **Reset** | Back to the values the setting came with. |
+
+The exported file can be loaded in the viewer with `loadScene()`, passed as `--stage` to the Studio, or put in `scenes/` to appear in *More*.
+
+## From code
+
+```js
+const viewer = document.querySelector('tessera-viewer');
+await viewer.setStage('jungle');
+const { params } = await viewer.getStage();           // the parameters the setting declares
+await viewer.setStageParam('relief_height', 20);      // true; false for an unknown id
+const json = await viewer.getStage();                 // everything, ready to save
+```
+
+`setStageParam` writes the value of the parameter and every property it drives, as the timeline does for a `params/<id>` track.

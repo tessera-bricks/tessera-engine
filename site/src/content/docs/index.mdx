@@ -1,0 +1,68 @@
+---
+title: "Tessera Engine"
+description: "Show a brick model in a setting, animated, in a web page: one HTML element and a JavaScript API."
+template: splash
+hero:
+  image:
+    html: '<img src="/tessera-engine/img/engine-viewer.jpg" alt="A Defender model in a desert setting, drawn by the web viewer" style="width:100%;border-radius:.75rem;border:1px solid var(--sl-color-gray-5)">'
+  tagline: Show a brick model in a setting, animated, in any web page. One HTML element, a small JavaScript API.
+  actions:
+    - text: Embed the viewer
+      link: /tessera-engine/viewer-api/
+      icon: right-arrow
+    - text: JavaScript API
+      link: /tessera-engine/viewer-api/methods/
+      icon: open-book
+      variant: minimal
+    - text: Online demo
+      link: /tessera-engine/viewer/demo/
+      icon: external
+      variant: minimal
+      attrs:
+        target: _blank
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+Tessera Engine is what the Tessera suite shows: a model in the [LDraw](https://www.ldraw.org) formats, in a setting, with shooting cameras and an animation, drawn with WebGPU (or WebGL2) in a browser and with wgpu on the desktop. Its web deliverable is the **viewer**: the element `<tessera-viewer>`.
+
+```html
+<script type="module" src="/viewer/tessera-viewer.js"></script>
+<tessera-viewer src="/models/car.mpd" ldraw="/ldraw" stage="desert" autoplay></tessera-viewer>
+```
+
+<CardGrid>
+  <Card title="Embed" icon="rocket">
+    Install the package, point the element at a model and at an LDraw library, and give it a size.
+    [Overview and first page](/tessera-engine/viewer-api/)
+  </Card>
+  <Card title="Attributes" icon="setting">
+    The model, the setting, the look, the quality, the mouse: everything you can set in HTML.
+    [All the attributes](/tessera-engine/viewer-api/attributes/)
+  </Card>
+  <Card title="Methods and events" icon="puzzle">
+    Play, seek, change the step, move the camera, pick a part, take a picture: promises and events.
+    [Methods](/tessera-engine/viewer-api/methods/), [events](/tessera-engine/viewer-api/events/)
+  </Card>
+  <Card title="Iframe" icon="external">
+    Drive a viewer from another page by `postMessage`, restricted to the origin you choose.
+    [Iframe and postMessage](/tessera-engine/viewer-api/iframe/)
+  </Card>
+  <Card title="Settings" icon="star">
+    Desert, jungle, ocean, mountain valley: the ready-made backgrounds and their parameters.
+    [The settings](/tessera-engine/settings/)
+  </Card>
+  <Card title="Scenes and animation" icon="seti:video">
+    Keyframes, camera cuts, assembly, stage and `.tsra` archives: what the viewer reads.
+    [Staging](/tessera-engine/staging/), [animation](/tessera-engine/animation/)
+  </Card>
+</CardGrid>
+
+## Where to go next
+
+- Try it without installing anything: the [online demo](/tessera-engine/viewer/demo/) (the viewer, the settings, two viewers on a page, the iframe).
+- A page to copy: the [recipes](/tessera-engine/viewer-api/recipes/) (step slider, picking, pictures, stereo).
+- Building and serving the viewer, the quality levels: [Web viewer](/tessera-engine/web-viewer/).
+- Without the element, from your own render loop: the [low-level API](/tessera-engine/viewer-api/low-level/).
+- The Rust crates and the architecture: [Overview](/tessera-engine/overview/) and [Architecture](/tessera-engine/architecture/).
+- The editor that makes the models, scenes and animations the viewer plays: [Tessera Studio](/tessera-studio/).

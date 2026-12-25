@@ -1,0 +1,102 @@
+---
+title: "API JavaScript : présentation"
+description: "L'élément <tessera-viewer> : installation, première page, cycle de vie et conventions."
+sidebar:
+  label: "Présentation"
+  order: 1
+---
+
+import Demo from '../../../../components/Demo.astro';
+
+Le viewer est un élément HTML, `<tessera-viewer>`, qui dessine un modèle en briques avec WebGPU (ou WebGL2). Il n'a pas d'interface propre en dehors d'une animation de chargement : c'est votre page qui décide de ce qu'on construit autour (boutons, timeline, menu) et le pilote par des **attributs**, des **méthodes** et des **événements**.
+
+| Page | Contenu |
+|---|---|
+| [Attributs](/tessera-engine/fr/viewer-api/attributes/) | Chaque attribut, sa valeur par défaut et si le changer plus tard a un effet |
+| [Méthodes](/tessera-engine/fr/viewer-api/methods/) | Chaque méthode, avec paramètres, résultat et erreurs |
+| [Événements](/tessera-engine/fr/viewer-api/events/) | `tessera-ready`, `tessera-progress`, `tessera-error`, `tessera-time`, `tessera-pick` |
+| [Formes des données](/tessera-engine/fr/viewer-api/types/) | Les objets que l'API prend et renvoie (types TypeScript) |
+| [Iframe et postMessage](/tessera-engine/fr/viewer-api/iframe/) | Piloter le viewer depuis une autre page |
+| [Recettes](/tessera-engine/fr/viewer-api/recipes/) | Des exemples complets |
+| [API bas niveau](/tessera-engine/fr/viewer-api/low-level/) | Le `Viewer` WebAssembly et le chargeur de bibliothèque, sans l'élément |
+
+## Installation
+
+Avec npm, le paquet `@tessera/viewer` contient l'élément, ses types, le wasm et le chargeur :
+
+```sh
+npm install @tessera/viewer
+```
+
+```js
+import '@tessera/viewer';   // définit <tessera-viewer>
+```
+
+Ou à partir des fichiers de `web/dist` (voir [Viewer web](/tessera-engine/fr/web-viewer/) pour les construire) :
+
+```html
+<script type="module" src="/viewer/tessera-viewer.js"></script>
+```
+
+La bibliothèque de pièces LDraw n'est **pas** dans le paquet (sa licence est CC BY 2.0, © LDraw.org). Pointez l'attribut `ldraw` vers un serveur qui sert `LDConfig.ldr`, `parts/` et `p/`. Un serveur d'une autre origine doit envoyer les en-têtes CORS (`Access-Control-Allow-Origin`).
+
+## Première page
+
+```html
+<tessera-viewer id="v"
+  src="/models/car.mpd"
+  ldraw="https://example.org/ldraw"
+  manifest="https://example.org/ldraw-files.txt"
+  stage="studio"
+  style="width: 100%; height: 480px"></tessera-viewer>
+
+<script type="module">
+  import '/viewer/tessera-viewer.js';
+  const v = document.getElementById('v');
+  v.addEventListener('tessera-ready', (e) => console.log(e.detail));  // { backend, parts, steps, ms }
+  await v.whenReady();
+  await v.setLook('clay');
+</script>
+```
+
+L'élément est en `display: block` avec une hauteur minimale de 120 px : donnez-lui une taille en CSS.
+
+Essayez :
+
+<Demo>
+
+```js
+log(await v.getState());
+await v.setLook('clay');
+```
+
+</Demo>
+
+## Cycle de vie
+
+1. L'élément est connecté. Le module wasm est chargé **une seule fois pour toute la page**, quel que soit le nombre de viewers, et l'événement `tessera-progress` signale `phase: 'wasm'`.
+2. Le moteur de rendu est créé (WebGPU, ou WebGL2 là où l'attribut `backend` ou le navigateur le demande).
+3. Le modèle indiqué par `src` est chargé : les couleurs (`LDConfig.ldr`), puis les fichiers de bibliothèque dont il a besoin, récupérés par lots jusqu'à ce qu'il ne manque plus rien (`phase: 'model'`, puis `'library'`).
+4. Pour le **premier** modèle seulement, les attributs `stage`, `environment`, `scene` et `timeline` sont appliqués. Les modèles suivants gardent ce qui est à l'écran.
+5. `edges`, `conditional`, `look` et `clay-color` sont appliqués, `autoplay` lance l'animation, le chargeur disparaît et `tessera-ready` est émis.
+
+Changer `src` ensuite charge un autre modèle ; un chargement plus récent annule celui en cours. `tessera-ready` est émis à nouveau pour chaque modèle.
+
+Si quelque chose échoue (un 404 sur le modèle, une erreur réseau, pas de GPU), le chargeur affiche le message, `tessera-error` est émis et `whenReady()` est rejetée. Renseigner `src` à nouveau repart de zéro.
+
+## Conventions
+
+- **Chaque méthode renvoie une Promise** et attend que le viewer soit prêt. Elle est rejetée si le chargement a échoué ou si l'élément a été détruit. On peut appeler les méthodes juste après avoir créé l'élément.
+- Après chaque méthode, le viewer redessine. Il ne dessine **que lorsque quelque chose change** (une méthode, la souris, une animation en lecture) ; une scène immobile ne coûte rien. Il s'arrête aussi tant que l'élément est hors de l'écran.
+- Les angles sont en **degrés**. Les positions du modèle sont en **unités LDraw** (LDU, Y vers le bas), sauf là où une caméra de prise de vue dit autrement (voir [Formes des données](/tessera-engine/fr/viewer-api/types/)).
+- Les couleurs sont des chaînes `#rrggbb`, des chaînes `rrggbb` ou des nombres `0xRRGGBB`, sauf mention contraire.
+- Les méthodes qui prennent un document JSON acceptent le **texte ou un objet** (`loadTimeline`, `loadScene`).
+- Les événements sont des `CustomEvent` émis sur l'élément. Ils ne remontent pas (pas de bulle) : écoutez l'élément lui-même.
+
+## Interaction
+
+La souris est active par défaut : le bouton gauche en glissant fait **tourner** autour du modèle ; le bouton droit ou du milieu, ou Maj + gauche, **déplace** la vue ; la molette **zoome** ; à deux doigts, on pince pour zoomer. `interactive="false"` coupe tout cela et laisse passer la souris vers votre page.
+
+## Navigateurs
+
+WebGPU là où il y en a un, sinon WebGL2. Sur WebKit (Safari, et tous les navigateurs d'un iPhone), le viewer prend WebGL2 par défaut parce qu'il y dessine bien plus vite les gros modèles. Forcez un choix avec `backend="gl"` ou `backend="webgpu"`.
