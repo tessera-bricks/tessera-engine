@@ -89,8 +89,10 @@ impl Element {
 /// left as it is, even with [`How::Replace`].
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Selection {
-    /// The setting (sky, ground, lights, backdrops). The scene keeps its points of interest.
+    /// The setting (sky, ground, backdrops). The scene keeps its points of interest.
     pub stage: bool,
+    /// The lights of the source's setting, in place of the scene's.
+    pub lights: bool,
     /// Points of interest of the source's setting to bring, by id.
     pub pois: Vec<String>,
     /// Shooting cameras of the source to bring, by id (the cameras the chosen animation uses come along anyway).
@@ -129,7 +131,8 @@ impl Selection {
         }
         Selection {
             compositions: source.stage.iter().flat_map(|s| s.stage.compositions.iter().map(|c| c.id.clone())).collect(),
-            stage: source.cameras.is_none() && source.animation.is_none() && source.stage.is_some(),
+            stage: source.cameras.is_none() && source.animation.is_none() && source.stage.as_ref().is_some_and(|s| s.scenery),
+            lights: source.cameras.is_none() && source.animation.is_none() && source.stage.as_ref().is_some_and(|s| s.lights),
             cameras,
             animation,
             cuts: timeline.tl.cuts.is_empty() && source.animation.as_ref().is_some_and(|a| !a.timeline.cuts.is_empty()),
@@ -241,7 +244,7 @@ impl Archive {
             let scene = crate::scene_file::SceneFile::from_json(text).map_err(|e| format!("{name}: {e}"))?;
             out.model_name = scene.model.clone();
             let objects = Definitions::of(&scene.timeline, &scene.cameras, &scene.stage);
-            out.stage = Some(StagePart { stage: scene.stage, enabled: scene.stage_enabled, preset: scene.preset });
+            out.stage = Some(StagePart::whole(scene.stage, scene.stage_enabled, scene.preset));
             out.cameras = Some(CamerasPart { cameras: scene.cameras, output: scene.output });
             out.animation = Some(AnimationPart { timeline: scene.timeline, assembly: scene.assembly, objects });
         } else if has("timeline") {
@@ -332,8 +335,8 @@ impl Archive {
     pub fn destinations(&self, sel: &Selection, stage: &Stage, shots: &ShotState) -> BTreeMap<String, Option<String>> {
         let elements = self.elements();
         let defaults = self.default_targets(stage, shots);
-        // with the source's setting, its lights are the scene's lights: they keep their ids
-        let own_lights = sel.stage && self.stage.is_some();
+        // the source's lights, taken as a whole, are the scene's lights: they keep their ids
+        let own_lights = self.takes_lights(sel);
         let mut taken: BTreeSet<String> = BTreeSet::new();
         for kind in ["cameras", "pois", "lights"] {
             taken.extend(scene_ids(kind, &stage.state, &shots.cameras).into_iter().map(|id| format!("{kind}/{id}")));
@@ -441,12 +444,17 @@ impl Archive {
     fn compose(&self, sel: &Selection, stage: &Stage, shots: &ShotState, timeline: &TimelineState) -> Composed {
         let mut out = Composed { stage: stage.state.clone(), cameras: shots.cameras.clone(), timeline: timeline.tl.clone() };
         let map = self.destinations(sel, stage, shots);
-        if let Some(s) = self.stage.as_ref().filter(|_| sel.stage) {
+        if let Some(s) = self.stage.as_ref().filter(|s| sel.stage && s.scenery) {
             let pois = std::mem::take(&mut out.stage.pois);
+            let lights = std::mem::take(&mut out.stage.lighting);
             let compositions = std::mem::take(&mut out.stage.compositions);
             out.stage = s.stage.clone();
             out.stage.pois = pois;
+            out.stage.lighting = lights;
             out.stage.compositions = compositions;
+        }
+        if let Some(s) = self.stage.as_ref().filter(|_| self.takes_lights(sel)) {
+            out.stage.lighting = s.stage.lighting.clone();
         }
         let mut from = self.chosen_timeline(sel, &map);
         let comps = self.chosen_compositions(sel);
@@ -547,6 +555,11 @@ impl Archive {
         out
     }
 
+    /// Whether the source's lights replace the scene's.
+    pub fn takes_lights(&self, sel: &Selection) -> bool {
+        sel.lights && self.stage.as_ref().is_some_and(|s| s.lights)
+    }
+
     /// The compositions of the source that the selection names.
     fn chosen_compositions(&self, sel: &Selection) -> Vec<tessera_stage::Composition> {
         let all = self.stage.iter().flat_map(|s| &s.stage.compositions);
@@ -588,7 +601,7 @@ impl Archive {
     /// animation changed.
     pub fn import(&self, sel: &Selection, stage: &mut Stage, shots: &mut ShotState, timeline: &mut TimelineState) {
         let c = self.compose(sel, stage, shots, timeline);
-        if let Some(s) = self.stage.as_ref().filter(|_| sel.stage) {
+        if let Some(s) = self.stage.as_ref().filter(|s| sel.stage && s.scenery) {
             stage.enabled = s.enabled;
             stage.preset = s.preset.clone();
             stage.pictures = self.images.iter().map(|(n, b)| (n.clone(), std::sync::Arc::new(b.clone()))).collect();

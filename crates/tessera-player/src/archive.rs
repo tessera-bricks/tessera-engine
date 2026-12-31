@@ -59,11 +59,15 @@ pub struct Include {
     pub cameras: bool,
     pub animation: bool,
     pub notice: bool,
+    /// The lights of the staging. `stage` is then the rest of it: sky, ground, walls, points of interest.
+    pub lights: bool,
+    /// The multi-camera compositions of the staging.
+    pub compositions: bool,
 }
 
 impl Include {
     /// Everything: a complete composition.
-    pub const ALL: Include = Include { model: true, stage: true, cameras: true, animation: true, notice: true };
+    pub const ALL: Include = Include { model: true, stage: true, cameras: true, animation: true, notice: true, lights: true, compositions: true };
 }
 
 /// What the author says of the composition, in `manifest.json` (who made the animation is `Timeline::editor`, with the
@@ -117,6 +121,53 @@ pub struct StagePart {
     pub enabled: bool,
     #[serde(default)]
     pub preset: String,
+    /// What of `stage` the part holds; the rest of it is left as a new staging has it, and is not put on a scene.
+    #[serde(default = "held", skip_serializing_if = "is_held")]
+    pub scenery: bool,
+    #[serde(default = "held", skip_serializing_if = "is_held")]
+    pub lights: bool,
+    #[serde(default = "held", skip_serializing_if = "is_held")]
+    pub compositions: bool,
+}
+
+fn held() -> bool {
+    true
+}
+
+fn is_held(v: &bool) -> bool {
+    *v
+}
+
+impl StagePart {
+    /// A whole staging.
+    pub fn whole(stage: StageState, enabled: bool, preset: String) -> StagePart {
+        StagePart { stage, enabled, preset, scenery: true, lights: true, compositions: true }
+    }
+
+    /// The parts of a staging `include` names; `None` when it names none.
+    fn of(stage: &StageState, enabled: bool, preset: &str, include: Include) -> Option<StagePart> {
+        if !(include.stage || include.lights || include.compositions) {
+            return None;
+        }
+        let mut kept = if include.stage { stage.clone() } else { Stage::default().state };
+        kept.lighting = if include.lights { stage.lighting.clone() } else { Vec::new() };
+        kept.compositions = if include.compositions { stage.compositions.clone() } else { Vec::new() };
+        if !include.stage {
+            kept.pois = Vec::new();
+        }
+        Some(StagePart { stage: kept, enabled, preset: preset.to_string(), scenery: include.stage, lights: include.lights, compositions: include.compositions })
+    }
+
+    /// Puts what the part holds on `state`, keeping the rest.
+    fn put_on(&self, state: &mut StageState) {
+        let lights = std::mem::take(&mut state.lighting);
+        let compositions = std::mem::take(&mut state.compositions);
+        if self.scenery {
+            *state = self.stage.clone();
+        }
+        state.lighting = if self.lights { self.stage.lighting.clone() } else { lights };
+        state.compositions = if self.compositions { self.stage.compositions.clone() } else { compositions };
+    }
 }
 
 /// The cameras part.
@@ -229,7 +280,7 @@ impl Archive {
             name: name.to_string(),
             model_name: model_name.map(str::to_string),
             model: model.filter(|_| include.model),
-            stage: include.stage.then(|| StagePart { stage: stage.state.clone(), enabled: stage.enabled, preset: stage.preset.clone() }),
+            stage: StagePart::of(&stage.state, stage.enabled, &stage.preset, include),
             cameras: include.cameras.then(|| CamerasPart { cameras: shots.cameras.clone(), output: shots.output }),
             animation: include.animation.then(|| AnimationPart { timeline: timeline.tl.clone(), assembly: AssemblySettings::of_model(&timeline.extras.model), objects: Definitions::of(&timeline.tl, &shots.cameras, &stage.state) }),
             notice: notice.filter(|_| include.notice),
@@ -248,7 +299,7 @@ impl Archive {
             name: name.to_string(),
             model_name: scene.model.clone(),
             model: model.filter(|_| include.model),
-            stage: include.stage.then(|| StagePart { stage: scene.stage.clone(), enabled: scene.stage_enabled, preset: scene.preset.clone() }),
+            stage: StagePart::of(&scene.stage, scene.stage_enabled, &scene.preset, include),
             cameras: include.cameras.then(|| CamerasPart { cameras: scene.cameras.clone(), output: scene.output }),
             animation: include.animation.then(|| AnimationPart { timeline: scene.timeline.clone(), assembly: scene.assembly, objects: Definitions::of(&scene.timeline, &scene.cameras, &scene.stage) }),
             notice: notice.filter(|_| include.notice),
@@ -303,10 +354,12 @@ impl Archive {
             timeline.meta = self.meta.clone();
         }
         if let Some(s) = &self.stage {
-            stage.state = s.stage.clone();
-            stage.enabled = s.enabled;
-            stage.preset = s.preset.clone();
-            stage.pictures = self.images.iter().map(|(n, b)| (n.clone(), std::sync::Arc::new(b.clone()))).collect();
+            s.put_on(&mut stage.state);
+            if s.scenery {
+                stage.enabled = s.enabled;
+                stage.preset = s.preset.clone();
+                stage.pictures = self.images.iter().map(|(n, b)| (n.clone(), std::sync::Arc::new(b.clone()))).collect();
+            }
             stage.changed = true;
             done.stage = true;
         }
@@ -563,7 +616,7 @@ mod tests {
     #[test]
     fn an_archive_carries_only_what_was_asked_for() {
         let (stage, shots, tl) = live();
-        let only_animation = Include { model: false, stage: false, cameras: false, animation: true, notice: false };
+        let only_animation = Include { model: false, stage: false, cameras: false, animation: true, notice: false, lights: false, compositions: false };
         let a = Archive::capture("anim", None, Some(model()), Some("{}".into()), &stage, &shots, &tl, only_animation);
         let back = Archive::from_bytes(&a.to_bytes().unwrap()).unwrap();
         assert!(back.model.is_none() && back.stage.is_none() && back.cameras.is_none() && back.notice.is_none());
@@ -577,7 +630,7 @@ mod tests {
         assert_eq!((s2.preset.clone(), c2.cameras.len()), (preset, 1), "the staging and the cameras are left alone");
         assert_eq!(t2.tl.cuts.len(), 1);
         // a model alone
-        let model_only = Include { model: true, stage: false, cameras: false, animation: false, notice: false };
+        let model_only = Include { model: true, stage: false, cameras: false, animation: false, notice: false, lights: false, compositions: false };
         let m = Archive::from_bytes(&Archive::capture("m", Some("x"), Some(model()), None, &stage, &shots, &tl, model_only).to_bytes().unwrap()).unwrap();
         assert!(m.model.is_some() && !m.has_scene_parts());
     }
@@ -664,5 +717,27 @@ mod meta_tests {
         assert_eq!(other.meta.author, "Anne");
         // and older files, with a manifest of the earlier shape, still open
         assert!(!String::from_utf8_lossy(&TimelineState::default().meta.author.clone().into_bytes()).contains("x"));
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+
+    #[test]
+    fn lights_and_scenery_travel_apart() {
+        let source = Stage::with_preset("showroom").unwrap();
+        let other = Stage::with_preset("desert").unwrap();
+        let (shots, timeline) = (ShotState::default(), TimelineState::default());
+        let none = Include { model: false, stage: false, cameras: false, animation: false, notice: false, lights: false, compositions: false };
+        for include in [Include { lights: true, ..none }, Include { stage: true, ..none }] {
+            let bytes = Archive::capture("x", None, None, None, &source, &shots, &timeline, include).to_bytes().unwrap();
+            let mut stage = Stage::with_preset("desert").unwrap();
+            Archive::from_bytes(&bytes).unwrap().apply(&mut stage, &mut ShotState::default(), &mut TimelineState::default());
+            let (lit, rest) = if include.lights { (&source, &other) } else { (&other, &source) };
+            assert_eq!(stage.state.lighting, lit.state.lighting);
+            assert_eq!(stage.state.sky, rest.state.sky);
+            assert_eq!(stage.preset, rest.preset);
+        }
     }
 }
