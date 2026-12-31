@@ -25,6 +25,8 @@ struct Globals {
 
 struct Draw {
     color: vec4<f32>,
+    /// The finish: x = metalness, y = roughness, z = strength of the non-metal reflection.
+    surface: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> d: Draw;
 

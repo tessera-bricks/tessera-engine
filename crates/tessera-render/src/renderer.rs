@@ -5,7 +5,7 @@ use crate::textured::{TexGpu, TexPipelines};
 use tessera_stage::{ModelContext, StageState};
 use tessera_core::colors::DEFAULT_COLOR;
 use tessera_core::math::apply;
-use tessera_core::{resolve_color, ColorTable, GeometryBuilder, GeometryGroup, ModelData, PartGeometry, Source};
+use tessera_core::{resolve_color, ColorTable, GeometryBuilder, GeometryGroup, ModelData, PartGeometry, ResolvedColor, Source, Surface};
 use glam::Vec3;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -179,6 +179,21 @@ struct PartGpu {
     bytes: u64,
 }
 
+/// `Draw` of the shaders.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct DrawUniform {
+    color: [f32; 4],
+    surface: [f32; 4],
+}
+
+impl DrawUniform {
+    fn of(c: &ResolvedColor) -> DrawUniform {
+        let s = Surface::of(c.finish);
+        DrawUniform { color: linear_rgba(c.value, c.alpha), surface: [s.metalness, s.roughness, s.specular, 0.0] }
+    }
+}
+
 struct Draw {
     vbuf: Arc<wgpu::Buffer>,
     /// Smooth normals, for the face draws.
@@ -187,7 +202,7 @@ struct Draw {
     tex: Option<Arc<TexGpu>>,
     verts: u32,
     group: usize,
-    /// Byte offset of this draw's colour in the uniform buffer.
+    /// Byte offset of this draw's `DrawUniform` in the uniform buffer.
     offset: u32,
 }
 
@@ -522,7 +537,7 @@ impl Renderer {
         });
         let draw_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("draw"),
-            entries: &[uniform(16, true)],
+            entries: &[uniform(std::mem::size_of::<DrawUniform>() as u64, true)],
         });
         let uniform_align = device.limits().min_uniform_buffer_offset_alignment;
         let globals_stride = (std::mem::size_of::<Globals>() as u32).div_ceil(uniform_align) * uniform_align;
@@ -531,7 +546,7 @@ impl Renderer {
         let pipes = Pipes::new(&device, &shader, &globals_bgl, &draw_bgl, &stage_shared, format, SAMPLES);
         let dummy_colour = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("dummy draw colour"),
-            contents: bytemuck::cast_slice(&[1.0f32, 1.0, 1.0, 1.0]),
+            contents: bytemuck::bytes_of(&DrawUniform { color: [1.0; 4], surface: [0.0; 4] }),
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let sky_dummy = device.create_buffer(&wgpu::BufferDescriptor { label: Some("sky dummy"), size: SKY_DUMMY_BYTES, usage: wgpu::BufferUsages::VERTEX, mapped_at_creation: false });
@@ -540,7 +555,7 @@ impl Renderer {
             layout: &draw_bgl,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &dummy_colour, offset: 0, size: wgpu::BufferSize::new(16) }),
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &dummy_colour, offset: 0, size: wgpu::BufferSize::new(std::mem::size_of::<DrawUniform>() as u64) }),
             }],
         });
         Renderer {

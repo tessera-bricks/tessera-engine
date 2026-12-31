@@ -205,16 +205,27 @@ fn direct(l: vec3<f32>, radiance: vec3<f32>, n: vec3<f32>, v: vec3<f32>, nv: f32
     return (diffuse_color * (vec3<f32>(1.0) - fres) / PI + spec) * radiance * nl;
 }
 
-fn shade(albedo: vec3<f32>, n: vec3<f32>, world: vec3<f32>, roughness: f32, metalness: f32) -> vec3<f32> {
+// The room a metal mirrors, around 1: a bright ceiling, a dark horizon, a dimmer floor and two tall windows. Without
+// these a chrome part looks like a white one.
+fn studio(r: vec3<f32>) -> f32 {
+    let ceiling = smoothstep(0.05, 0.6, r.y);
+    let floor_side = smoothstep(0.05, 0.5, -r.y);
+    let window = pow(max(cos(2.0 * atan2(r.z, r.x + 1e-5) + 0.6), 0.0), 8.0) * (1.0 - smoothstep(0.3, 0.7, abs(r.y - 0.15)));
+    return 0.3 + 1.0 * ceiling + 0.45 * floor_side + 1.3 * window;
+}
+
+fn shade(albedo: vec3<f32>, n: vec3<f32>, world: vec3<f32>, roughness: f32, metalness: f32, specular: f32) -> vec3<f32> {
     let v = normalize(g.eye.xyz - world);
     let sun_dir = normalize(st.sun_dir.xyz);
     let nv = max(dot(n, v), 1e-4);
     let a = max(roughness * roughness, 0.002);
     let a2 = a * a;
     let k = a / 2.0;
-    let f0 = mix(vec3<f32>(0.04), albedo, metalness);
+    let f0 = mix(vec3<f32>(0.04 * specular), albedo, metalness);
     let diffuse_color = albedo * (1.0 - metalness);
     var color = vec3<f32>(0.0);
+    // The light reaching the surface, as a white matte one would send it back: what a metal mirrors indoors.
+    var reaching = vec3<f32>(0.0);
 
     for (var i = 0u; i < u32(st.counts.x); i++) {
         let light = st.lights[i];
@@ -222,9 +233,12 @@ fn shade(albedo: vec3<f32>, n: vec3<f32>, world: vec3<f32>, roughness: f32, meta
         if (kind < 0.5) {
             // Ambient: the same everywhere.
             color += light.color.rgb * diffuse_color / PI;
+            reaching += light.color.rgb / PI;
         } else if (kind < 1.5) {
             // Hemisphere: sky colour above, ground colour below.
-            color += mix(light.extra.yzw, light.color.rgb, 0.5 * n.y + 0.5) * diffuse_color / PI;
+            let hemi = mix(light.extra.yzw, light.color.rgb, 0.5 * n.y + 0.5);
+            color += hemi * diffuse_color / PI;
+            reaching += hemi / PI;
         } else if (kind > 5.5) {
             // A ring light: eight points round the ring, each shining forward (no shadow).
             let axis = light.dir_cone.xyz;
@@ -239,6 +253,7 @@ fn shade(albedo: vec3<f32>, n: vec3<f32>, world: vec3<f32>, roughness: f32, meta
                 let l = to_light * inverseSqrt(dist2);
                 let radiance = light.color.rgb / (dist2 * 8.0) * max(dot(-l, axis), 0.0);
                 color += direct(l, radiance, n, v, nv, a2, k, f0, diffuse_color);
+                reaching += radiance * max(dot(n, l), 0.0) / PI;
             }
         } else {
             var l = normalize(light.pos_type.xyz);
@@ -258,6 +273,7 @@ fn shade(albedo: vec3<f32>, n: vec3<f32>, world: vec3<f32>, roughness: f32, meta
             var shadow = 1.0;
             if (light.color.w > 0.5) { shadow = shadow_factor(world, n); }
             color += direct(l, radiance, n, v, nv, a2, k, f0, diffuse_color) * shadow;
+            reaching += radiance * max(dot(n, l), 0.0) * shadow / PI;
         }
     }
 
@@ -268,7 +284,12 @@ fn shade(albedo: vec3<f32>, n: vec3<f32>, world: vec3<f32>, roughness: f32, meta
     let r = reflect(-v, n);
     let fresnel_env = f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(1.0 - nv, 5.0);
     let blur = mix(1.0, 0.35, roughness);
-    color += sky_base(r, sun_dir, false) * fresnel_env * env * blur;
+    let sky = sky_base(r, sun_dir, false) * env * blur;
+    // A metal has nothing but its reflection: under a dark or closed sky it would be black, so it also mirrors the room,
+    // as bright as the light that reaches it. The smoother it is, the more that room shows its shapes.
+    let gloss = (1.0 - roughness) * (1.0 - roughness);
+    let room = max(sky, reaching) * mix(1.0, studio(r), gloss);
+    color += mix(sky, room, metalness) * fresnel_env;
     return color;
 }
 
@@ -392,8 +413,10 @@ fn lit_face(v: LitOut, face_color: vec3<f32>, front: bool) -> vec4<f32> {
         if (dot(sn, n) < 0.0) { sn = -sn; }
         n = sn;
     }
-    // ABS plastic: smooth, not metallic.
-    let lit = shade(base, n, v.world, 0.38, 0.0);
+    // The part's finish; the clay and facets looks draw everything as plain plastic.
+    var s = d.surface;
+    if (look_is(1.0) || look_is(3.0)) { s = vec4<f32>(0.0, 0.38, 1.0, 0.0); }
+    let lit = shade(base, n, v.world, s.y, s.x, s.z);
     if (below_mirror(v.world)) { discard; }
     return vec4<f32>(encode(with_fog(aces(lit), v.world)), d.color.a);
 }
@@ -448,7 +471,7 @@ fn fs_surface(v: TOut) -> @location(0) vec4<f32> {
         n = normalize(n + vec3<f32>(t.x, 0.0, -t.y) * 0.5);
     }
     let base = sf.color.rgb * tex * v.tint;
-    let lit = shade(base, n, v.world, sf.color.w, sf.flags.x) + base * sf.flags.w;
+    let lit = shade(base, n, v.world, sf.color.w, sf.flags.x, 1.0) + base * sf.flags.w;
     // The edge of a round ground: hard (smoothed over a pixel) or fading into the sky.
     var r = length(v.local);
     var alpha = 1.0;
@@ -508,7 +531,7 @@ fn vs_rock(i: RIn) -> ROut {
 fn fs_rock(v: ROut) -> @location(0) vec4<f32> {
     var n = normalize(cross(dpdx(v.world), dpdy(v.world)));
     if (dot(n, normalize(g.eye.xyz - v.world)) < 0.0) { n = -n; }
-    let lit = shade(st.rock_color.rgb * v.tone, n, v.world, 0.95, 0.0);
+    let lit = shade(st.rock_color.rgb * v.tone, n, v.world, 0.95, 0.0, 1.0);
     if (below_mirror(v.world)) { discard; }
     return vec4<f32>(encode(with_fog(aces(lit), v.world)), 1.0);
 }

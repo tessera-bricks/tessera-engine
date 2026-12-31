@@ -7,3 +7,4 @@ web/dist/
 !/web/src/demo/models/env.hdr
 !/web/src/demo/models/scene.json
 !/web/src/demo/models/42110_Range_Roger_Defender.tsra
+!/web/src/demo/models/finishes.ldr

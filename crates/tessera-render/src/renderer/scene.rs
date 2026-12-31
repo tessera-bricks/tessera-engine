@@ -260,7 +260,7 @@ impl Renderer {
         model: &ModelData,
     ) -> Result<Scene, String> {
         let mut scene = Scene::empty(self.scene_bytes.clone());
-        let mut uniforms: Vec<[f32; 4]> = Vec::new();
+        let mut uniforms: Vec<DrawUniform> = Vec::new();
         let stride = self.uniform_align;
 
         for (gi, g) in model.groups.iter().enumerate() {
@@ -292,7 +292,7 @@ impl Renderer {
                     }
                     let c = resolve_color(colors, *key, parent);
                     let offset = (uniforms.len() as u32) * stride;
-                    uniforms.push(linear_rgba(c.value, c.alpha));
+                    uniforms.push(DrawUniform::of(&c));
                     let d = Draw { vbuf: vbuf.clone(), nbuf: normals.map(|n| n[idx].clone()), tex: faces.then(|| part.textures[idx].clone()).flatten(), verts: *verts, group: gi, offset };
                     if faces && c.alpha < 1.0 {
                         blend.push(d);
@@ -343,7 +343,7 @@ impl Renderer {
         let mut bytes = vec![0u8; size as usize];
         for (i, u) in uniforms.iter().enumerate() {
             let o = i * stride as usize;
-            bytes[o..o + 16].copy_from_slice(bytemuck::cast_slice(u));
+            bytes[o..o + std::mem::size_of::<DrawUniform>()].copy_from_slice(bytemuck::bytes_of(u));
         }
         let buf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("draw colours"),
@@ -358,7 +358,7 @@ impl Renderer {
                 resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                     buffer: &buf,
                     offset: 0,
-                    size: wgpu::BufferSize::new(16),
+                    size: wgpu::BufferSize::new(std::mem::size_of::<DrawUniform>() as u64),
                 }),
             }],
         });

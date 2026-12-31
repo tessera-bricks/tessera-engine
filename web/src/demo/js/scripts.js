@@ -31,6 +31,11 @@ export const SCRIPTS = [
     `const hdr = (await files()).find((f) => f.ext === 'hdr');\nif (hdr) await v.setEnvironment(hdr.url);\nelse log('no .hdr in web/demo/models/: environment not tried');`,
     `await v.setStage('none');`,
   ] },
+  { id: 'finishes', title: 'Finishes of the colours', about: 'Plastic, chrome, metal, pearl, matte metallic, rubber: in an open setting then indoors, the metals are never black.', steps: [
+    `s.src = v.getAttribute('src');\nconst ready = next('tessera-ready');\nv.setAttribute('src', 'models/finishes.ldr');\nawait ready;`,
+    `for (const name of ['desert', 'showroom', 'none']) {\n  await v.setStage(name);\n  await sleep(2500);\n}`,
+    `const ready = next('tessera-ready');\nv.setAttribute('src', s.src);\nawait ready;`,
+  ] },
   { id: 'camera', title: 'Camera: read, set, reframe', about: 'The view turns, then is framed again.', steps: [
     `s.camera = await v.getCamera();`,
     `for (const yaw of [0, 90, 180, 270]) {\n  await v.setCamera({ yaw, pitch: 20 });\n  await sleep(800);\n}`,
