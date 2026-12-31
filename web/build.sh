@@ -12,7 +12,7 @@
 # --ldraw-url URL: a build to publish on a static host. It implies --no-ldraw, makes URL (and URL/ldraw-files.txt) the demo's
 #   library, copies the models and the scenes' scene.json instead of linking them, and writes the index.json lists a static host
 #   cannot give as folder listings.
-# --ldraw-demo: the same published build, but the library is the small part of it the demo model needs (web/demo-library, 655
+# --ldraw-demo: the same published build, but the library is the small part of it the demo model needs (web/demo-library, 659
 #   files, 0.4 MB compressed), copied next to the pages: nothing else to host, it works from GitHub Pages as it is.
 set -e
 wasm=1; ldraw_wanted=1; ldraw_url=; ldraw_demo=0

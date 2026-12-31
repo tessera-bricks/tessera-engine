@@ -2,7 +2,7 @@ name: Documentation site and viewer demo
 
 # Publishes at https://tessera-bricks.github.io/tessera-engine/ : the documentation (site/) and, under viewer/, the web
 # viewer with its demo pages (viewer/demo/). The runnable examples of the documentation and the demo use a small LDraw library
-# published with them (web/demo-library: only the 655 files the Defender needs), so GitHub Pages alone is enough. To switch the
+# published with them (web/demo-library: only the 659 files the demo models need), so GitHub Pages alone is enough. To switch the
 # online demo off, set WEB_VIEWER to 'false' below.
 on:
   push:

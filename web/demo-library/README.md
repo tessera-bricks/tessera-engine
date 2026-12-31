@@ -1,6 +1,6 @@
 # Demo library
 
-The part of the official [LDraw](https://www.ldraw.org) parts library that the demo model (the 42110 Defender) needs: 655 files,
+The part of the official [LDraw](https://www.ldraw.org) parts library that the demo models (the 42110 Defender and finishes.ldr) need: 659 files,
 1.8 MB (0.4 MB compressed). `web/build.sh --ldraw-demo` publishes it next to the demo pages, so the online demo and the
 runnable examples of the documentation work from GitHub Pages alone, and anyone can copy the demo to their own server as it is.
 

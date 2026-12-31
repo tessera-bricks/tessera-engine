@@ -444,6 +444,7 @@ parts/2741.dat
 parts/2780.dat
 parts/27940.dat
 parts/28974.dat
+parts/3001.dat
 parts/3005.dat
 parts/3008.dat
 parts/3020.dat
@@ -510,6 +511,7 @@ parts/3708.dat
 parts/3710.dat
 parts/3713.dat
 parts/3937.dat
+parts/3941.dat
 parts/4032a.dat
 parts/40490.dat
 parts/41239.dat
@@ -600,6 +602,7 @@ parts/s/26603s01.dat
 parts/s/2723s01.dat
 parts/s/2723s02.dat
 parts/s/2739as01.dat
+parts/s/3001s01.dat
 parts/s/3005s01.dat
 parts/s/3008s01.dat
 parts/s/3023bs01.dat
@@ -623,6 +626,7 @@ parts/s/3648s03.dat
 parts/s/3666s01.dat
 parts/s/3710s01.dat
 parts/s/3938s01.dat
+parts/s/3941s01.dat
 parts/s/4032s01.dat
 parts/s/4162s01.dat
 parts/s/4740s01.dat
