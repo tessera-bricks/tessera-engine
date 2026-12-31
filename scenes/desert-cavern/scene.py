@@ -74,7 +74,7 @@ def params():
         param("cavern_rough", "Wall roughness", 0, 3, C["roughness"], ["cavern/roughness"], group="Walls", unit="r", tab="structure"),
         param("cavern_scale", "Size of the relief", 0.4, 6, C["scale"], ["cavern/scale"], group="Walls", unit="r", tab="structure", advanced=True),
         param("cavern_ridge", "Sharp slabs", 0, 1, C["ridge"], ["cavern/ridge"], group="Walls", tab="structure", advanced=True),
-        param("cavern_glow", "Ambient light of the setting", 0, 1.5, C["glow"], ["cavern/glow"], group="Light", tab="structure"),
+        param("cavern_glow", "Ambient light of the stage", 0, 1.5, C["glow"], ["cavern/glow"], group="Light", tab="structure"),
         param("light_hemi", "Ambient light on the model", 0, 3, HEMI_I, ["lights/sky/intensity"], group="Light", tab="structure"),
         param("light_lamps", "Amber spotlights: intensity", 0, 8, LAMP_I, ["lights/lamp*/intensity"], group="Light", tab="structure"),
         param("ground_glow", "Ground: own light (mood)", 0, 1.5, G["glow"], ["ground/glow"], group="Ground"),

@@ -852,7 +852,7 @@
   },
   {
    "id": "cavern_glow",
-   "label": "Ambient light of the setting",
+   "label": "Ambient light of the stage",
    "group": "Light",
    "min": 0,
    "max": 1.5,
