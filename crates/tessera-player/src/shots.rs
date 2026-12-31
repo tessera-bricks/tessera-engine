@@ -43,6 +43,8 @@ pub struct ShotState {
     pub pose_edited: bool,
     /// The camera whose pose the view currently shows while looking through one.
     shown: Option<usize>,
+    /// The view as `process` last left it while looking: still the same, it is the camera that was moved.
+    synced: Option<Camera>,
     /// While looking through a camera the mouse does not move it: the camera drives the view, so the
     /// framing only changes through the camera's own fields and handles. Off, the mouse reframes the
     /// camera (an embedding page may want that).
@@ -73,7 +75,7 @@ pub struct ShotState {
 
 impl Default for ShotState {
     fn default() -> Self {
-        ShotState { cameras: Vec::new(), selected: None, looking: None, looking_comp: None, selected_comp: None, selected_layer: None, new_comp: false, take: None, parked: None, pose_edited: false, shown: None, frame_locked: false, aiming: false, output: (1920, 1080), layout: SheetLayout::Grid, split: false, cell_labels: Vec::new(), request: None, add_from_view: false, status: String::new(), preview_time: None, preview_wanted: None, preview: None, counter: 0 }
+        ShotState { cameras: Vec::new(), selected: None, looking: None, looking_comp: None, selected_comp: None, selected_layer: None, new_comp: false, take: None, parked: None, pose_edited: false, shown: None, synced: None, frame_locked: false, aiming: false, output: (1920, 1080), layout: SheetLayout::Grid, split: false, cell_labels: Vec::new(), request: None, add_from_view: false, status: String::new(), preview_time: None, preview_wanted: None, preview: None, counter: 0 }
     }
 }
 
@@ -174,8 +176,10 @@ impl ShotState {
                 self.parked = Some(*view);
                 *view = self.camera_of(i, ctx);
                 self.shown = Some(i);
+                self.synced = Some(*view);
             }
             (None, true) => {
+                self.synced = None;
                 *view = self.parked.take().unwrap();
                 self.shown = None;
             }
@@ -184,6 +188,7 @@ impl ShotState {
             (Some(i), true) if self.shown != Some(i) => {
                 *view = self.camera_of(i, ctx);
                 self.shown = Some(i);
+                self.synced = Some(*view);
             }
             // Locked: the camera is what changes (the panel, its handles, the animation) and the view follows.
             (Some(i), true) if self.frame_locked => *view = self.camera_of(i, ctx),
@@ -195,17 +200,32 @@ impl ShotState {
                 // through f32 and, aiming by heading, rebuild the heading from a point nothing drives: a "move" the timeline would key.
                 let shown = self.camera_of(i, ctx);
                 let same = |a: f32, b: f32| (a - b).abs() <= 1e-4 * a.abs().max(b.abs()).max(1.0);
-                if same(shown.target.x, view.target.x) && same(shown.target.y, view.target.y) && same(shown.target.z, view.target.z) && same(shown.distance, view.distance) && same(shown.yaw, view.yaw) && same(shown.pitch, view.pitch) {
+                let alike = |a: &Camera, b: &Camera| same(a.target.x, b.target.x) && same(a.target.y, b.target.y) && same(a.target.z, b.target.z) && same(a.distance, b.distance) && same(a.yaw, b.yaw) && same(a.pitch, b.pitch);
+                if alike(&shown, view) {
+                    self.synced = Some(*view);
+                    return self.request.take();
+                }
+                // The mouse left the view alone, so the camera was moved (a value of the timeline, a script): the view
+                // follows, else the old pose would be written back over it and the two would take turns.
+                if self.synced.is_some_and(|last| alike(&last, view)) {
+                    *view = shown;
+                    self.synced = Some(shown);
                     return self.request.take();
                 }
                 let t = view.target;
                 let fov = self.cameras[i].fov;
                 self.cameras[i].set_orbit([t.x as f64, t.y as f64, t.z as f64], view.distance as f64, view.yaw as f64, view.pitch as f64, ctx);
                 self.cameras[i].fov = fov;
+                self.synced = Some(*view);
             }
             (None, false) => self.pose_edited = false,
         }
         self.request.take()
+    }
+
+    /// The view was put on the camera looked through by someone else (the animation): that is its pose now.
+    pub fn view_shows(&mut self, view: &Camera) {
+        self.synced = Some(*view);
     }
 
     /// The orbit camera that sees what shooting camera `i` sees.
@@ -389,6 +409,22 @@ mod tests {
         ui.process(&mut view, &ctx);
         assert_eq!(view.target, original.target);
         assert!((view.distance, view.fov) == (original.distance, original.fov));
+    }
+
+    #[test]
+    fn a_camera_moved_while_looked_through_takes_the_view_with_it() {
+        let ctx = ctx();
+        let mut ui = ShotState::default();
+        let mut view = Camera::fit(glam::Vec3::ZERO, 100.0);
+        let i = ui.add_from_view(&view, &ctx);
+        ui.look(Some(i));
+        ui.process(&mut view, &ctx);
+        // moved by a value typed in the timeline: the old view must not come back over it
+        ui.cameras[i].position[0] += 50.0;
+        let moved = ui.cameras[i].position;
+        ui.process(&mut view, &ctx);
+        assert_eq!(ui.cameras[i].position, moved);
+        assert!((view.yaw - ui.camera_of(i, &ctx).yaw).abs() < 1e-4);
     }
 
     #[test]

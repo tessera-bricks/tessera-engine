@@ -322,6 +322,7 @@ impl TimelineState {
             // the old view back over the camera).
             Some(i) if i < shots.cameras.len() => {
                 *view = shots.camera_of(i, ctx);
+                shots.view_shows(view);
                 self.cam_snapshot = Some((shots.cameras[i].id.clone(), framing(&shots.cameras[i])));
             }
             _ => apply_pose(view, &self.extras.view),
