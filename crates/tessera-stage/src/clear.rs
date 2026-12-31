@@ -99,19 +99,6 @@ mod tests {
     }
 
     #[test]
-    fn the_trail_goes_just_under_the_model_and_comes_back_beside_it() {
-        let ctx = ModelContext { center: [0.0; 3], radius: 100.0, ground_y: 0.0 };
-        let zone = Footprint::new(&cube([-50.0, 0.0, -90.0], [50.0, 60.0, 90.0]), &ctx, 0.25).unwrap();
-        assert_eq!((zone.weight(0.0, 0.0), zone.weight(0.7, 1.1), zone.weight(3.0, 0.0)), (1.0, 1.0, 0.0));
-        let spec = crate::TrailSpec::default();
-        let top = |m: crate::TerrainMesh, near: bool| m.positions.iter().filter(|p| (p[0].hypot(p[2]) < 60.0) == near).map(|p| p[1]).fold(f32::MIN, f32::max);
-        let flat = |_: f64, _: f64| 0.0;
-        assert!(top(crate::trail_mesh(&spec, &ctx, &flat), true) > 0.5, "without a zone the path rises over the model's base");
-        assert!(top(crate::trail_mesh_clear(&spec, &ctx, &flat, Some(&zone)), true) < 0.5);
-        assert_eq!(top(crate::trail_mesh_clear(&spec, &ctx, &flat, Some(&zone)), false), top(crate::trail_mesh(&spec, &ctx, &flat), false));
-    }
-
-    #[test]
     fn only_what_goes_into_a_part_is_left_out_and_the_rest_does_not_move() {
         let ctx = ModelContext { center: [0.0; 3], radius: 100.0, ground_y: 0.0 };
         let spec = ScatterSpec { kind: ScatterKind::Pebble, size: 0.1, size_var: 0.3, colors: vec![0x888888], ..ScatterSpec::default() };

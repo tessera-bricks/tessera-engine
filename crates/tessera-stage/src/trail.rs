@@ -1,11 +1,9 @@
 //! A trail across the ground: a winding path that starts narrow on one side, runs through the model's centre and goes on to the
-//! other side. It is a ribbon of triangles laid on the relief, coloured like trodden earth (ruts in the middle, darker and greener
+//! other side. It is painted on the ground itself, coloured like trodden earth (ruts in the middle, darker and greener
 //! edges), and the vegetation of `scatter` keeps off it. It follows whatever relief the ground has, so it also works on dunes.
 
-use crate::clear::Footprint;
 use crate::noise::{fbm2, smoothstep};
 use crate::state::ModelContext;
-use crate::terrain::TerrainMesh;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -231,79 +229,123 @@ impl TrailGrade {
     }
 }
 
-fn slope(height: &dyn Fn(f64, f64) -> f64, x: f64, z: f64) -> (f64, f64) {
-    let e = 0.12;
-    ((height(x + e, z) - height(x - e, z)) / (2.0 * e), (height(x, z + e) - height(x, z - e)) / (2.0 * e))
+/// The trail painted on the ground: a picture seen from above, which the ground's shader lays over its own earth. Being
+/// part of the ground itself, the path can neither be pierced by the relief nor flicker over it, however bumpy it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrailPaint {
+    /// The rectangle of the ground it covers, in world units: its corner of smallest `x` and `z`, and its extent.
+    pub origin: [f32; 2],
+    pub size: [f32; 2],
+    pub width: u32,
+    pub height: u32,
+    /// RGBA8, rows along `+z`: the colour is a multiplier of the path's earth (128 = half of 2), alpha how much of it shows.
+    pub pixels: Vec<u8>,
 }
 
-/// The mesh of the trail (world space, drawn as a surface): empty when it is off. `height(x, z)` is the ground's height in model radii.
-pub fn trail_mesh(spec: &TrailSpec, ctx: &ModelContext, height: &dyn Fn(f64, f64) -> f64) -> TerrainMesh {
-    trail_mesh_clear(spec, ctx, height, None)
-}
+/// The finest texel, in model radii.
+const TEXEL: f64 = 0.02;
 
-/// [`trail_mesh`] lowered in the preserved `zone`: there it lies just over the ground, under the model's base.
-pub fn trail_mesh_clear(spec: &TrailSpec, ctx: &ModelContext, height: &dyn Fn(f64, f64) -> f64, zone: Option<&Footprint>) -> TerrainMesh {
-    let mut mesh = TerrainMesh::default();
+/// The picture of the trail, at most `max_side` texels on its longer side; `None` when the trail is off.
+pub fn trail_paint(spec: &TrailSpec, ctx: &ModelContext, max_side: u32) -> Option<TrailPaint> {
     let points = trail_points(spec);
     if points.len() < 3 {
-        return mesh;
+        return None;
     }
-    let lift = 0.012;
-    // over the ground in the zone, in world units (LDU): enough not to flicker, too little to be seen on a tyre
-    let flush = 0.5 / ctx.radius;
-    let cross = [-1.0f64, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0];
-    let seed = spec.seed;
-    let total = points.len();
-    let mut rows: Vec<[u32; 9]> = Vec::with_capacity(total);
+    // A vertex of the ribbon the picture is drawn from: where it is (radii), across (-1 to 1 between the edges), along (radii).
+    #[derive(Clone, Copy)]
+    struct Vertex {
+        x: f64,
+        z: f64,
+        c: f64,
+        length: f64,
+        u: f64,
+    }
+    // a little beyond the edges, where they dissolve
+    const CROSS: [f64; 5] = [-1.1, -0.6, 0.0, 0.6, 1.1];
     let mut length = 0.0;
-    for (i, p) in points.iter().enumerate() {
-        if i > 0 {
-            length += (p.x - points[i - 1].x).hypot(p.z - points[i - 1].z);
+    let rows: Vec<[Vertex; 5]> = points
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            if i > 0 {
+                length += (p.x - points[i - 1].x).hypot(p.z - points[i - 1].z);
+            }
+            CROSS.map(|c| {
+                let extent = if c < 0.0 { p.neg } else { p.pos };
+                Vertex { x: p.x - p.dir.1 * c * extent, z: p.z + p.dir.0 * c * extent, c, length, u: i as f64 / (points.len() - 1) as f64 }
+            })
+        })
+        .collect();
+    let all = || rows.iter().flatten();
+    let low = all().fold((f64::MAX, f64::MAX), |m, v| (m.0.min(v.x), m.1.min(v.z)));
+    let high = all().fold((f64::MIN, f64::MIN), |m, v| (m.0.max(v.x), m.1.max(v.z)));
+    let side = (high.0 - low.0).max(high.1 - low.1);
+    // two empty texels all round, so that the picture ends on nothing
+    let texel = (side / (max_side.max(8) - 4) as f64).max(TEXEL);
+    let low = (low.0 - 2.0 * texel, low.1 - 2.0 * texel);
+    let width = (((high.0 - low.0) / texel).ceil() as u32 + 2).min(max_side.max(8));
+    let height = (((high.1 - low.1) / texel).ceil() as u32 + 2).min(max_side.max(8));
+    let mut pixels = [96u8, 96, 96, 0].repeat((width * height) as usize);
+    // how near the middle of the path each texel was drawn: where the ribbon folds over itself, the nearest wins
+    let mut nearest = vec![f32::MAX; (width * height) as usize];
+    let seed = spec.seed;
+    let m = spec.moss.clamp(0.0, 1.0) as f32;
+    let (kr, kg, kb) = (0.45 + (0.55 - 0.45) * m, 0.45 + (0.3 - 0.45) * m, 0.45 + (0.7 - 0.45) * m);
+    let mut triangle = |v: [Vertex; 3]| {
+        let at = v.map(|v| ((v.x - low.0) / texel - 0.5, (v.z - low.1) / texel - 0.5));
+        let area = (at[1].0 - at[0].0) * (at[2].1 - at[0].1) - (at[2].0 - at[0].0) * (at[1].1 - at[0].1);
+        if area.abs() < 1e-9 {
+            return;
         }
-        let perp = (-p.dir.1, p.dir.0);
-        let mut row = [0u32; 9];
-        for (k, c) in cross.iter().enumerate() {
-            let extent = if *c < 0.0 { p.neg } else { p.pos };
-            let (vx, vz) = (p.x + perp.0 * c * extent, p.z + perp.1 * c * extent);
-            let h = height(vx, vz);
-            let (gx, gz) = slope(height, vx, vz);
-            let l = (gx * gx + 1.0 + gz * gz).sqrt();
-            // Trodden earth: two ruts either side of the middle, patches of mud and dust, darker and greener toward the edges.
-            let rut = (-((c.abs() - 0.45) / 0.14).powi(2)).exp() as f32;
-            let patch = fbm2(c * 2.5 + seed as f64, length * 0.9, seed + 17, 3) as f32;
-            let grit = fbm2(c * 9.0 + 4.0, length * 4.0, seed + 19, 2) as f32;
-            let edge = (c.abs() as f32).powi(3);
-            let tone = (0.75 + 0.7 * (patch - 0.5) + 0.35 * (grit - 0.5) - 0.28 * rut).max(0.25);
-            let m = spec.moss.clamp(0.0, 1.0) as f32;
-            let (kr, kg, kb) = (0.45 + (0.55 - 0.45) * m, 0.45 + (0.3 - 0.45) * m, 0.45 + (0.7 - 0.45) * m);
-            let tint = [tone * (1.0 - kr * edge), tone * (1.0 - kg * edge), tone * (1.0 - kb * edge)];
-            // a slight raised lip along the edges, uneven, so the path is not a flat sticker
-            let lip = spec.rough * 0.02 * smoothstep(0.65, 1.0, c.abs()) * (0.5 + fbm2(length * 5.0 + k as f64, seed as f64, seed + 31, 2));
-            let under = zone.map_or(0.0, |z| z.weight(vx, vz));
-            let rise = (lift + lip) * (1.0 - under) + flush * under;
-            mesh.positions.push([(ctx.center[0] + vx * ctx.radius) as f32, (ctx.ground_y - 0.2 + (h + rise) * ctx.radius) as f32, (ctx.center[2] + vz * ctx.radius) as f32]);
-            mesh.normals.push([(-gx / l) as f32, (1.0 / l) as f32, (-gz / l) as f32]);
-            mesh.tints.push(tint);
-            // The ends dissolve into the ground: `local` carries how far from opaque (0: solid, 1: gone), which the
-            // ground shader reads as a fade from 0. A trail leaving the model has no fade at its start.
-            let u = i as f32 / (total - 1) as f32;
-            let end = 1.0 - smoothstep(0.0, 0.1, (1.0 - u) as f64) as f32;
-            let start = if spec.from_model { 0.0 } else { 1.0 - smoothstep(0.0, 0.1, u as f64) as f32 };
-            mesh.local.push([end.max(start), 0.0]);
-            let q = mesh.positions[mesh.positions.len() - 1];
-            mesh.uv.push([q[0], q[2]]);
-            row[k] = (mesh.positions.len() - 1) as u32;
+        let bounds = |k: fn((f64, f64)) -> f64, last: u32| {
+            let (a, b) = at.iter().fold((f64::MAX, f64::MIN), |r, p| (r.0.min(k(*p)), r.1.max(k(*p))));
+            (a.floor().max(0.0) as u32, (b.ceil().max(0.0) as u32).min(last - 1))
+        };
+        let ((x0, x1), (z0, z1)) = (bounds(|p| p.0, width), bounds(|p| p.1, height));
+        for j in z0..=z1 {
+            for i in x0..=x1 {
+                let (px, pz) = (i as f64, j as f64);
+                let edge = |a: (f64, f64), b: (f64, f64)| ((b.0 - a.0) * (pz - a.1) - (px - a.0) * (b.1 - a.1)) / area;
+                let w = [edge(at[1], at[2]), edge(at[2], at[0]), edge(at[0], at[1])];
+                if w.iter().any(|&w| w < -1e-6) {
+                    continue;
+                }
+                let mix = |f: fn(Vertex) -> f64| w[0] * f(v[0]) + w[1] * f(v[1]) + w[2] * f(v[2]);
+                let (c, length, u) = (mix(|v| v.c), mix(|v| v.length), mix(|v| v.u));
+                let k = (j * width + i) as usize;
+                if c.abs() as f32 >= nearest[k] {
+                    continue;
+                }
+                nearest[k] = c.abs() as f32;
+                // Trodden earth: two ruts either side of the middle, patches of mud and dust, darker and greener toward the edges.
+                let rut = (-((c.abs() - 0.45) / 0.14).powi(2)).exp() as f32;
+                let patch = fbm2(c * 2.5 + seed as f64, length * 0.9, seed + 17, 3) as f32;
+                let grit = fbm2(c * 9.0 + 4.0, length * 4.0, seed + 19, 2) as f32;
+                let border = (c.abs().min(1.0) as f32).powi(3);
+                let tone = (0.75 + 0.7 * (patch - 0.5) + 0.35 * (grit - 0.5) - 0.28 * rut).max(0.25);
+                // The ends dissolve into the ground; a trail leaving the model has no fade at its start.
+                let end = 1.0 - smoothstep(0.0, 0.1, 1.0 - u);
+                let start = if spec.from_model { 0.0 } else { 1.0 - smoothstep(0.0, 0.1, u) };
+                let cover = (1.0 - smoothstep(0.88, 1.06, c.abs())) * (1.0 - end.max(start));
+                let byte = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+                pixels[k * 4..k * 4 + 4].copy_from_slice(&[byte(0.5 * tone * (1.0 - kr * border)), byte(0.5 * tone * (1.0 - kg * border)), byte(0.5 * tone * (1.0 - kb * border)), byte(cover as f32)]);
+            }
         }
-        rows.push(row);
+    };
+    for pair in rows.windows(2) {
+        for k in 0..CROSS.len() - 1 {
+            triangle([pair[0][k], pair[0][k + 1], pair[1][k]]);
+            triangle([pair[0][k + 1], pair[1][k + 1], pair[1][k]]);
+        }
     }
-    for i in 0..total - 1 {
-        for k in 0..8 {
-            let (a, b, c, d) = (rows[i][k], rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]);
-            // both faces: seen from above whichever way the path turns
-            mesh.indices.extend_from_slice(&[a, c, b, b, c, d, a, b, c, b, d, c]);
-        }
-    }
-    mesh
+    let world = |v: f64, c: f64| (c + v * ctx.radius) as f32;
+    Some(TrailPaint {
+        origin: [world(low.0, ctx.center[0]), world(low.1, ctx.center[2])],
+        size: [(width as f64 * texel * ctx.radius) as f32, (height as f64 * texel * ctx.radius) as f32],
+        width,
+        height,
+        pixels,
+    })
 }
 
 #[cfg(test)]
@@ -354,25 +396,33 @@ mod tests {
         assert!(!near_trail(&pts, 0.6, 30.0, 5.0), "far from it");
         assert!(trail_points(&TrailSpec { enabled: false, ..spec.clone() }).is_empty());
         let ctx = ModelContext { center: [0.0; 3], radius: 100.0, ground_y: 0.0 };
-        assert!(trail_mesh(&TrailSpec { enabled: false, ..spec }, &ctx, &|_, _| 0.0).indices.is_empty());
+        assert!(trail_paint(&TrailSpec { enabled: false, ..spec }, &ctx, 256).is_none());
     }
 
     #[test]
-    fn the_mesh_lies_on_the_relief() {
+    fn the_paint_covers_the_path_and_nothing_else() {
         let spec = TrailSpec::default();
-        let ctx = ModelContext { center: [0.0; 3], radius: 100.0, ground_y: 0.0 };
-        let ground = |x: f64, z: f64| 0.4 * (x / 5.0).sin() * (z / 7.0).cos();
-        let m = trail_mesh(&spec, &ctx, &ground);
-        assert!(m.indices.len() > 1000 && m.indices.len().is_multiple_of(3));
-        assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
-        assert_eq!(m.positions.len(), m.tints.len());
-        // every vertex sits just above the ground under it
-        for p in &m.positions {
-            let (x, z) = (p[0] as f64 / 100.0, p[2] as f64 / 100.0);
-            let want = -0.2 + (ground(x, z) + 0.012) * 100.0;
-            // just above the ground (the edges rise a little more, up to 2% of the radius)
-            assert!(p[1] as f64 > want - 1.0 && (p[1] as f64) < want + 3.0, "on the ground: {} vs {want}", p[1]);
+        let ctx = ModelContext { center: [50.0, 0.0, -30.0], radius: 100.0, ground_y: 0.0 };
+        let paint = trail_paint(&spec, &ctx, 1024).unwrap();
+        assert!(paint.width <= 1024 && paint.height <= 1024);
+        assert_eq!(paint.pixels.len(), (paint.width * paint.height * 4) as usize);
+        let cover = |x: f64, z: f64| {
+            let i = (((50.0 + x * 100.0) as f32 - paint.origin[0]) / paint.size[0] * paint.width as f32) as i64;
+            let j = (((-30.0 + z * 100.0) as f32 - paint.origin[1]) / paint.size[1] * paint.height as f32) as i64;
+            if i < 0 || j < 0 || i >= paint.width as i64 || j >= paint.height as i64 { 0 } else { paint.pixels[(j as usize * paint.width as usize + i as usize) * 4 + 3] }
+        };
+        let points = trail_points(&spec);
+        for p in points.iter().skip(points.len() / 5).take(points.len() * 3 / 5) {
+            assert_eq!(cover(p.x, p.z), 255, "on the path at {} {}", p.x, p.z);
+            let off = 2.0 * p.neg.max(p.pos) + 0.5;
+            let (x, z) = (p.x - p.dir.1 * off, p.z + p.dir.0 * off);
+            // (unless another bend of the path passes there)
+            if !near_trail(&points, 0.3, x, z) {
+                assert_eq!(cover(x, z), 0, "beside it at {x} {z}");
+            }
         }
+        // no empty texel is left out of the border: sampling beyond the picture finds nothing
+        assert!((0..paint.width).all(|i| paint.pixels[i as usize * 4 + 3] == 0));
     }
 }
 

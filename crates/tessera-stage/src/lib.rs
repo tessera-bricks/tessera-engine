@@ -39,7 +39,7 @@ pub use clear::{Footprint, Obstacles};
 pub use scatter::{scatter_mesh, scatter_mesh_at, scatter_mesh_clear, scatter_mesh_avoiding, scatter_points, scatter_points_avoiding, scatter_points_on_trail, ScatterKind, ScatterSpec};
 pub use sky::{CloudSky, SkyMood, SkySpec};
 pub use cavern::{cavern_mesh, CavernSpec};
-pub use trail::{near_trail, trail_grade, trail_mesh, trail_mesh_clear, trail_points, TrailGrade, TrailPoint, TrailSpec};
+pub use trail::{near_trail, trail_grade, trail_paint, trail_points, TrailGrade, TrailPaint, TrailPoint, TrailSpec};
 pub use waterfall::{waterfall_mesh, waterfall_path, WaterfallSpec};
 pub use params::{is_visible, ParamSpec, ParamTarget, ShowWhen};
 pub use state::{StageAnchor, StagePlacement, FogSpec, WaterSpec, Follow, GroundShape, GroundSpec, ModelContext, PlatformSpec, RocksSpec, SolidShape, SolidSpec, StageState, TextureSpec, Repeat, WallImage, WallShape, WallSide, WallSpec};

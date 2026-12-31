@@ -45,11 +45,17 @@ struct Surface {
     color: vec4<f32>,         // rgb: colour (linear); w: roughness
     params: vec4<f32>,        // x: tile size; y: bump; z: where the edge fade starts (1: hard rim, 2: no edge treatment, 3 + start: the same on a square, by the largest of |x| and |y|); w: 1 = anti-tiling
     flags: vec4<f32>,         // x: metalness; y: how much it mirrors (0 = not at all); z: reflection blur
+    paint_rect: vec4<f32>,    // the painted trail: xy: its smallest x and z; zw: the inverse of its extent
+    paint_color: vec4<f32>,   // rgb: the colour of its earth (linear); w: roughness
+    paint_params: vec4<f32>,  // x: tile size; y: bump; z: 1 = there is a trail
 };
 @group(3) @binding(0) var<uniform> sf: Surface;
 @group(3) @binding(1) var surf_tex: texture_2d<f32>;
 @group(3) @binding(2) var surf_nrm: texture_2d<f32>;
 @group(3) @binding(3) var surf_smp: sampler;
+@group(3) @binding(10) var paint_mask: texture_2d<f32>;
+@group(3) @binding(11) var paint_tex: texture_2d<f32>;
+@group(3) @binding(12) var paint_nrm: texture_2d<f32>;
 
 const PI: f32 = 3.14159265;
 
@@ -470,8 +476,26 @@ fn fs_surface(v: TOut) -> @location(0) vec4<f32> {
         // wall the same two axes lie in its plane well enough for a bump.
         n = normalize(n + vec3<f32>(t.x, 0.0, -t.y) * 0.5);
     }
-    let base = sf.color.rgb * tex * v.tint;
-    let lit = shade(base, n, v.world, sf.color.w, sf.flags.x, 1.0) + base * sf.flags.w;
+    var base = sf.color.rgb * tex * v.tint;
+    var roughness = sf.color.w;
+    // The trail, painted on the ground: seen from above, so no relief can pierce it.
+    let mask_uv = (v.world.xz - sf.paint_rect.xy) * sf.paint_rect.zw;
+    let mask = textureSample(paint_mask, surf_smp, mask_uv);
+    let paint_uv = v.world.xz / max(sf.paint_params.x, 1.0);
+    let paint_b = mat2x2<f32>(0.80, 0.60, -0.60, 0.80) * paint_uv * 0.37 + vec2<f32>(0.31, 0.57);
+    let paint_blend = smoothstep(0.30, 0.70, c_noise(paint_uv * 0.19));
+    let earth = mix(textureSample(paint_tex, surf_smp, paint_uv).rgb, textureSample(paint_tex, surf_smp, paint_b).rgb, paint_blend);
+    let bump = textureSample(paint_nrm, surf_smp, paint_uv).xyz * 2.0 - 1.0;
+    let inside = all(mask_uv >= vec2<f32>(0.0)) && all(mask_uv <= vec2<f32>(1.0));
+    let cover = select(0.0, mask.a, inside && sf.paint_params.z > 0.5);
+    if (cover > 0.0) {
+        base = mix(base, sf.paint_color.rgb * earth * mask.rgb * 2.0, cover);
+        roughness = mix(roughness, sf.paint_color.w, cover);
+        if (sf.paint_params.y > 0.0) {
+            n = normalize(mix(n, normalize(n + vec3<f32>(bump.x, 0.0, -bump.y) * 0.5), cover));
+        }
+    }
+    let lit = shade(base, n, v.world, roughness, sf.flags.x, 1.0) + base * sf.flags.w;
     // The edge of a round ground: hard (smoothed over a pixel) or fading into the sky.
     var r = length(v.local);
     var alpha = 1.0;

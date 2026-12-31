@@ -42,6 +42,16 @@ struct ItemMeta {
     solid: bool,
     vertices: usize,
     indices: usize,
+    paint: Option<PaintMeta>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct PaintMeta {
+    origin: [f32; 2],
+    size: [f32; 2],
+    width: u32,
+    height: u32,
+    earth: TextureSpec,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -64,13 +74,21 @@ pub fn encode_plan(plan: &GroundPlan) -> Vec<u8> {
             PlanItem::Surface(p) => (&p.mesh, None, p.tex, p.fade, p.mirror, p.emissive, p.in_mirror, p.solid),
             PlanItem::Wall { index, mesh } => (mesh, Some(*index), TextureSpec::default(), 2.0, (0.0, 0.0), 0.0, true, false),
         };
+        let paint = match item {
+            PlanItem::Surface(p) => p.paint.as_ref(),
+            PlanItem::Wall { .. } => None,
+        };
         put(&mut blob, &mesh.positions);
         put(&mut blob, &mesh.normals);
         put(&mut blob, &mesh.tints);
         put(&mut blob, &mesh.local);
         put(&mut blob, &mesh.uv);
         put(&mut blob, &mesh.indices);
-        items.push(ItemMeta { wall, tex, fade, mirror, emissive, in_mirror, solid, vertices: mesh.positions.len(), indices: mesh.indices.len() });
+        if let Some((p, _)) = paint {
+            put(&mut blob, &p.pixels);
+        }
+        let paint = paint.map(|(p, earth)| PaintMeta { origin: p.origin, size: p.size, width: p.width, height: p.height, earth: *earth });
+        items.push(ItemMeta { wall, tex, fade, mirror, emissive, in_mirror, solid, vertices: mesh.positions.len(), indices: mesh.indices.len(), paint });
     }
     if let Some(rocks) = &plan.rocks {
         put(&mut blob, rocks);
@@ -107,9 +125,13 @@ pub fn decode_plan(bytes: &[u8]) -> Result<GroundPlan, String> {
             uv: read(take(n, 8)?),
             indices: read(take(m.indices, 4)?),
         };
+        let paint = match &m.paint {
+            Some(p) => Some((tessera_stage::TrailPaint { origin: p.origin, size: p.size, width: p.width, height: p.height, pixels: take((p.width * p.height) as usize, 4)?.to_vec() }, p.earth)),
+            None => None,
+        };
         items.push(match m.wall {
             Some(index) => PlanItem::Wall { index, mesh },
-            None => PlanItem::Surface(PlannedSurface { mesh, tex: m.tex, fade: m.fade, mirror: m.mirror, emissive: m.emissive, in_mirror: m.in_mirror, solid: m.solid }),
+            None => PlanItem::Surface(PlannedSurface { mesh, tex: m.tex, fade: m.fade, mirror: m.mirror, emissive: m.emissive, in_mirror: m.in_mirror, solid: m.solid, paint }),
         });
     }
     let rocks = if meta.rocks > 0 { Some(read(take(meta.rocks, 64)?)) } else { None };

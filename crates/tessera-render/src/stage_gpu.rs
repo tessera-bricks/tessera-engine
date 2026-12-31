@@ -64,6 +64,17 @@ pub(crate) struct SurfaceUniforms {
     pub color: [f32; 4],
     pub params: [f32; 4],
     pub flags: [f32; 4],
+    /// The painted trail: its rectangle (smallest x and z, then the inverse of its extent), the colour (w: roughness) and
+    /// the pattern (x: tile size; y: bump; z: 1 = painted) of its earth.
+    pub paint_rect: [f32; 4],
+    pub paint_color: [f32; 4],
+    pub paint_params: [f32; 4],
+}
+
+/// The textures of a surface's painted trail: the picture seen from above, and the maps of its earth.
+struct Paint {
+    mask: wgpu::TextureView,
+    earth: Arc<(wgpu::TextureView, wgpu::TextureView)>,
 }
 
 /// `0xRRGGBB` (sRGB) to linear light, times `scale`.
@@ -403,6 +414,9 @@ impl StageShared {
                 tex_entry(1),
                 tex_entry(2),
                 wgpu::BindGroupLayoutEntry { binding: 3, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                tex_entry(10),
+                tex_entry(11),
+                tex_entry(12),
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -521,15 +535,36 @@ impl StageShared {
         let tex = TextureSpec { procedural: None, color: 0xffffff, tile_size: 1.0, bump: 0.0, anti_tiling: false, ..wall.texture };
         let colour = upload_mipped_rect(device, queue, "backdrop picture", &composed.pixels, composed.width, composed.height, wgpu::TextureFormat::Rgba8UnormSrgb);
         let flat = self.maps(device, queue, None, 0.0);
-        self.surface_with(device, mesh, &tex, 2.0, (0.0, 0.0), 0.0, Arc::new((colour, flat.1.clone())))
+        let none = self.no_paint(device, queue);
+        self.surface_with(device, mesh, &tex, 2.0, (0.0, 0.0), 0.0, Arc::new((colour, flat.1.clone())), &none, Default::default())
     }
 
     fn surface(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mesh: &TerrainMesh, tex: &TextureSpec, fade_start: f32, mirror: (f64, f64), emissive: f64) -> SurfaceGpu {
         let maps = self.maps(device, queue, tex.procedural, tex.bump);
-        self.surface_with(device, mesh, tex, fade_start, mirror, emissive, maps)
+        let none = self.no_paint(device, queue);
+        self.surface_with(device, mesh, tex, fade_start, mirror, emissive, maps, &none, Default::default())
     }
 
-    fn surface_with(&mut self, device: &wgpu::Device, mesh: &TerrainMesh, tex: &TextureSpec, fade_start: f32, mirror: (f64, f64), emissive: f64, maps: Arc<(wgpu::TextureView, wgpu::TextureView)>) -> SurfaceGpu {
+    /// What a surface without a trail binds in its place: nothing shows.
+    fn no_paint(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Paint {
+        Paint { mask: self.dummy_reflection.clone(), earth: self.maps(device, queue, None, 0.0) }
+    }
+
+    /// A surface with the trail painted over it.
+    #[allow(clippy::too_many_arguments)]
+    fn painted_surface(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mesh: &TerrainMesh, tex: &TextureSpec, fade_start: f32, mirror: (f64, f64), emissive: f64, trail: &tessera_stage::TrailPaint, earth: &TextureSpec) -> SurfaceGpu {
+        let maps = self.maps(device, queue, tex.procedural, tex.bump);
+        let paint = Paint { mask: upload_mipped_rect(device, queue, "trail", &trail.pixels, trail.width, trail.height, wgpu::TextureFormat::Rgba8Unorm), earth: self.maps(device, queue, earth.procedural, earth.bump) };
+        let uniforms = [
+            [trail.origin[0], trail.origin[1], 1.0 / trail.size[0], 1.0 / trail.size[1]],
+            v4(linear(earth.color, 1.0), earth.roughness as f32),
+            [earth.tile_size as f32, earth.bump as f32, 1.0, 0.0],
+        ];
+        self.surface_with(device, mesh, tex, fade_start, mirror, emissive, maps, &paint, uniforms)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn surface_with(&mut self, device: &wgpu::Device, mesh: &TerrainMesh, tex: &TextureSpec, fade_start: f32, mirror: (f64, f64), emissive: f64, maps: Arc<(wgpu::TextureView, wgpu::TextureView)>, paint: &Paint, painted: [[f32; 4]; 3]) -> SurfaceGpu {
         let mut interleaved: Vec<f32> = Vec::with_capacity(mesh.positions.len() * 13);
         for i in 0..mesh.positions.len() {
             interleaved.extend_from_slice(&mesh.positions[i]);
@@ -542,6 +577,9 @@ impl StageShared {
             color: v4(linear(tex.color, 1.0), tex.roughness as f32),
             params: [tex.tile_size as f32, tex.bump as f32, fade_start, if tex.anti_tiling { 1.0 } else { 0.0 }],
             flags: [tex.metalness as f32, mirror.0 as f32, mirror.1 as f32, emissive as f32],
+            paint_rect: painted[0],
+            paint_color: painted[1],
+            paint_params: painted[2],
         };
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("surface"), contents: bytemuck::bytes_of(&u), usage: wgpu::BufferUsages::UNIFORM });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -552,6 +590,9 @@ impl StageShared {
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&maps.0) },
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&maps.1) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                wgpu::BindGroupEntry { binding: 10, resource: wgpu::BindingResource::TextureView(&paint.mask) },
+                wgpu::BindGroupEntry { binding: 11, resource: wgpu::BindingResource::TextureView(&paint.earth.0) },
+                wgpu::BindGroupEntry { binding: 12, resource: wgpu::BindingResource::TextureView(&paint.earth.1) },
             ],
         });
         SurfaceGpu {
