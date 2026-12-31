@@ -91,6 +91,11 @@ jobs:
       contents: write   # the GitHub release
       id-token: write   # npm provenance
     steps:
+      # the full history of both repositories: the release notes are read from their commits
+      - uses: actions/checkout@v4
+        with: { path: tessera-engine, fetch-depth: 0 }
+      - uses: actions/checkout@v4
+        with: { repository: tessera-bricks/tessera-core, path: tessera-core, fetch-depth: 0 }
       - uses: actions/download-artifact@v4
         with: { name: tessera-viewer-package, path: pack }
       - uses: actions/setup-node@v4
@@ -99,7 +104,10 @@ jobs:
         run: npm publish pack/*.tgz --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Release notes
+        working-directory: tessera-engine
+        run: bash scripts/release.sh notes HEAD^ > "$RUNNER_TEMP/notes.md"
       - uses: softprops/action-gh-release@v2
         with:
           files: pack/*.tgz
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/notes.md
