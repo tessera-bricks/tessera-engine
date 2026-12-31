@@ -39,6 +39,7 @@ struct ItemMeta {
     mirror: (f64, f64),
     emissive: f64,
     in_mirror: bool,
+    solid: bool,
     vertices: usize,
     indices: usize,
 }
@@ -59,9 +60,9 @@ pub fn encode_plan(plan: &GroundPlan) -> Vec<u8> {
     let mut blob = Vec::new();
     let mut items = Vec::new();
     for item in &plan.items {
-        let (mesh, wall, tex, fade, mirror, emissive, in_mirror) = match item {
-            PlanItem::Surface(p) => (&p.mesh, None, p.tex, p.fade, p.mirror, p.emissive, p.in_mirror),
-            PlanItem::Wall { index, mesh } => (mesh, Some(*index), TextureSpec::default(), 2.0, (0.0, 0.0), 0.0, true),
+        let (mesh, wall, tex, fade, mirror, emissive, in_mirror, solid) = match item {
+            PlanItem::Surface(p) => (&p.mesh, None, p.tex, p.fade, p.mirror, p.emissive, p.in_mirror, p.solid),
+            PlanItem::Wall { index, mesh } => (mesh, Some(*index), TextureSpec::default(), 2.0, (0.0, 0.0), 0.0, true, false),
         };
         put(&mut blob, &mesh.positions);
         put(&mut blob, &mesh.normals);
@@ -69,7 +70,7 @@ pub fn encode_plan(plan: &GroundPlan) -> Vec<u8> {
         put(&mut blob, &mesh.local);
         put(&mut blob, &mesh.uv);
         put(&mut blob, &mesh.indices);
-        items.push(ItemMeta { wall, tex, fade, mirror, emissive, in_mirror, vertices: mesh.positions.len(), indices: mesh.indices.len() });
+        items.push(ItemMeta { wall, tex, fade, mirror, emissive, in_mirror, solid, vertices: mesh.positions.len(), indices: mesh.indices.len() });
     }
     if let Some(rocks) = &plan.rocks {
         put(&mut blob, rocks);
@@ -108,7 +109,7 @@ pub fn decode_plan(bytes: &[u8]) -> Result<GroundPlan, String> {
         };
         items.push(match m.wall {
             Some(index) => PlanItem::Wall { index, mesh },
-            None => PlanItem::Surface(PlannedSurface { mesh, tex: m.tex, fade: m.fade, mirror: m.mirror, emissive: m.emissive, in_mirror: m.in_mirror }),
+            None => PlanItem::Surface(PlannedSurface { mesh, tex: m.tex, fade: m.fade, mirror: m.mirror, emissive: m.emissive, in_mirror: m.in_mirror, solid: m.solid }),
         });
     }
     let rocks = if meta.rocks > 0 { Some(read(take(meta.rocks, 64)?)) } else { None };
@@ -118,6 +119,20 @@ pub fn decode_plan(bytes: &[u8]) -> Result<GroundPlan, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ceiling_of_a_film_set_is_an_object_not_its_ground() {
+        let state = tessera_stage::preset("plateau").expect("preset");
+        let plan = plan_ground(&state, &ModelContext { center: [0.0, 50.0, 0.0], radius: 100.0, ground_y: 0.0 }, &[], false);
+        let top = |solid: bool| {
+            let of = |i: &PlanItem| match i {
+                PlanItem::Surface(p) if p.solid == solid => p.mesh.positions.iter().map(|v| v[1]).fold(f32::MIN, f32::max),
+                _ => f32::MIN,
+            };
+            plan.items.iter().map(of).fold(f32::MIN, f32::max)
+        };
+        assert!(top(true) > 800.0 && top(false) < 100.0, "objects up to {}, ground up to {}", top(true), top(false));
+    }
 
     #[test]
     fn a_plan_survives_the_trip_and_a_job_gives_the_plan_that_was_asked() {

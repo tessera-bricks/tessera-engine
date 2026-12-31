@@ -58,9 +58,10 @@ impl StageShared {
         self.collider = plan
             .items
             .iter()
-            .map(|item| match item {
-                PlanItem::Surface(p) => (p.mesh.positions.clone(), p.mesh.indices.clone()),
-                PlanItem::Wall { mesh, .. } => (mesh.positions.clone(), mesh.indices.clone()),
+            // not the objects: under the ceiling of a film set, the camera would be lifted above it, in the dark
+            .filter_map(|item| match item {
+                PlanItem::Surface(p) => (!p.solid).then(|| (p.mesh.positions.clone(), p.mesh.indices.clone())),
+                PlanItem::Wall { mesh, .. } => Some((mesh.positions.clone(), mesh.indices.clone())),
             })
             .collect::<Vec<_>>()
             .into();
@@ -101,6 +102,8 @@ pub struct PlannedSurface {
     pub mirror: (f64, f64),
     pub emissive: f64,
     pub in_mirror: bool,
+    /// An object standing or hanging in the setting (a lamp, a lighting grid, a ceiling), not its ground.
+    pub solid: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -123,7 +126,7 @@ pub struct GroundPlan {
 }
 
 fn surface_item(mesh: TerrainMesh, tex: TextureSpec, fade: f32, mirror: (f64, f64), emissive: f64, in_mirror: bool) -> PlanItem {
-    PlanItem::Surface(PlannedSurface { mesh, tex, fade, mirror, emissive, in_mirror })
+    PlanItem::Surface(PlannedSurface { mesh, tex, fade, mirror, emissive, in_mirror, solid: false })
 }
 
 /// Plans the ground of `state` round a model (`model`: its corners); `draft` is the light version used while a setting is dragged.
@@ -301,7 +304,7 @@ pub fn plan_ground(state: &StageState, ctx: &ModelContext, model: &[[f32; 3]], d
             let Some(m) = tessera_stage::solids::solid_matrix(s, &state.lighting, ctx_model) else { continue };
             let mesh = StageShared::bake_solid(s.shape, glam::Mat4::from_cols_array(&m));
             let tex = TextureSpec { color: s.color, roughness: s.roughness, metalness: s.metalness, tile_size: 1.0, ..TextureSpec::default() };
-            surfaces.push(surface_item(mesh, tex, 2.0, (0.0, 0.0), s.emissive, true));
+            surfaces.push(PlanItem::Surface(PlannedSurface { mesh, tex, fade: 2.0, mirror: (0.0, 0.0), emissive: s.emissive, in_mirror: true, solid: true }));
         }
         GroundPlan { items: surfaces, rocks, rock_color, radius: ctx.radius }
     }
