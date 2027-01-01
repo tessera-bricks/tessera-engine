@@ -139,7 +139,7 @@ impl Renderer {
         } else {
             self.stage_shared.build_ground(&self.device, &self.queue, state, ctx, &self.stage_model.1)
         };
-        let sun_vp = stage_gpu::sun_view_proj(state, ctx);
+        let sun_vp = stage_gpu::sun_view_proj(state, &model_ctx);
         let shadow = sun_vp.map(|_| old_shadow.unwrap_or_else(|| Arc::new(stage_gpu::create_shadow_map(&self.device))));
         let uniforms_cpu = StageUniforms::of(state, ctx, rock_color, sun_vp.unwrap_or(glam::Mat4::IDENTITY.to_cols_array()), sun_vp.is_some());
         let uniforms = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

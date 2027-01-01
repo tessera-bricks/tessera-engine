@@ -312,14 +312,19 @@ pub(crate) fn shadow_caster(state: &StageState) -> Option<usize> {
 /// The shadow caster's view-projection (column-major): a sun looks along its rays with an
 /// orthographic frame around the model and the ground its shadow covers; a spot looks out of its
 /// lamp with a perspective frame wide enough for its cone. `None` when nothing casts.
-pub(crate) fn sun_view_proj(state: &StageState, ctx: &ModelContext) -> Option<[f32; 16]> {
+/// `model` is the model's own context: a smaller or moved setting does not shrink or move what
+/// the sun's map must cover.
+pub(crate) fn sun_view_proj(state: &StageState, model: &ModelContext) -> Option<[f32; 16]> {
     use glam::Vec3;
+    let ctx = &state.placed(model);
     let l = &state.lighting[shadow_caster(state)?];
     match l.kind {
         LightKind::Directional { azimuth: az, elevation: el } => {
-            let fit = directional_shadow_fit(ctx.radius, az, el);
+            // around the model, and as far as a bigger setting reaches (what stands in it casts too)
+            let radius = model.radius.max(ctx.radius);
+            let fit = directional_shadow_fit(radius, az, el);
             let dir = direction_from_angles(az, el);
-            let target = Vec3::new((ctx.center[0] + fit.shift[0]) as f32, (ctx.center[1] + fit.shift[1]) as f32, (ctx.center[2] + fit.shift[2]) as f32);
+            let target = Vec3::new((model.center[0] + fit.shift[0]) as f32, (model.center[1] + fit.shift[1]) as f32, (model.center[2] + fit.shift[2]) as f32);
             let eye = target + Vec3::new(dir[0] as f32, dir[1] as f32, dir[2] as f32) * fit.distance as f32;
             // Looking straight down, +Y is no use as "up".
             let up = if dir[1].abs() > 0.99 { Vec3::Z } else { Vec3::Y };
@@ -693,6 +698,19 @@ mod tests {
         few.lighting = vec![LightSpec::default_of("a", "ambient").unwrap(), LightSpec::default_of("b", "ambient").unwrap()];
         few.lighting[1].enabled = false;
         assert_eq!(StageUniforms::of(&few, &ctx(), 0, [0.0; 16], false).counts[0], 1.0);
+    }
+
+    #[test]
+    fn a_small_or_moved_setting_keeps_the_whole_model_in_the_sun_map() {
+        let model = ModelContext { center: [900.0, 100.0, -500.0], ..ctx() };
+        let mut desert = tessera_stage::preset("desert").unwrap();
+        desert.placement.scale = 0.4;
+        let m = glam::Mat4::from_cols_array(&sun_view_proj(&desert, &model).unwrap());
+        for (dx, dz) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+            let p = glam::Vec3::new((model.center[0] + dx * model.radius) as f32, model.center[1] as f32, (model.center[2] + dz * model.radius) as f32);
+            let at = m.project_point3(p);
+            assert!(at.x.abs() <= 1.0 && at.y.abs() <= 1.0, "{dx} {dz} falls outside: {at}");
+        }
     }
 
     #[test]
