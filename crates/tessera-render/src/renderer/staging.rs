@@ -124,6 +124,9 @@ impl Renderer {
             self.stage = None;
             return;
         };
+        // the chosen place of the setting comes under the model
+        let resolved = state.at_spot();
+        let state = &*resolved;
         // the setting stands at the world origin (or on the model) and has its own size
         let model_ctx = *ctx;
         let placed = state.placed(ctx);

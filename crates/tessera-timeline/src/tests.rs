@@ -1275,3 +1275,75 @@ fn a_camera_aims_by_a_heading_by_a_point_or_by_the_two_mixed() {
     assert!((mid[0].powi(2) + mid[2].powi(2)).sqrt() > 9.999 && (mid[0].powi(2) + mid[2].powi(2)).sqrt() < 10.001, "half way: still at that distance");
     assert!(mid[0] < -5.0 && mid[0] > -9.0 && mid[2] < -5.0, "and half way round: {mid:?}");
 }
+
+#[test]
+fn a_scene_setting_stays_within_what_it_accepts() {
+    let mut stage = StageState::from_json(include_str!("../../../scenes/aerial/scene.json")).unwrap();
+    let value = |stage: &StageState, id: &str| stage.params.iter().find(|p| p.id == id).unwrap().current();
+    // a choice is one of its options, whatever is asked
+    assert!(crate::set_stage_param(&mut stage, "planet_count", 1.6));
+    assert_eq!(value(&stage, "planet_count"), 2.0);
+    crate::set_stage_param(&mut stage, "planet_count", 9.0);
+    assert_eq!(value(&stage, "planet_count"), 3.0);
+    // a count is whole, a slider keeps its decimals, an angle of a full circle may go round
+    crate::set_stage_param(&mut stage, "planet1_pieces", 100.4);
+    assert_eq!(value(&stage, "planet1_pieces"), 100.0);
+    crate::set_stage_param(&mut stage, "planet1_swirl", 0.375);
+    assert_eq!(value(&stage, "planet1_swirl"), 0.375);
+    crate::set_stage_param(&mut stage, "planet1_rotation", 540.0);
+    assert_eq!(value(&stage, "planet1_rotation"), 540.0);
+    // the same property of the sky, keyed on its own
+    assert_eq!(PropKind::of("sky/aerial/planet_count"), PropKind::Integer);
+    assert_eq!(PropKind::range("sky/aerial/planet_count"), Some((0.0, 3.0)));
+    assert_eq!(PropKind::range("lights/sun/azimuth"), None);
+}
+
+#[test]
+fn a_button_lays_the_ring_square_to_the_axis() {
+    let mut stage = StageState::from_json(include_str!("../../../scenes/aerial/scene.json")).unwrap();
+    for (tilt, roll) in [(0.0, 19.0), (30.0, -40.0), (-25.0, 10.0), (15.0, 150.0), (90.0, 0.0)] {
+        crate::set_stage_param(&mut stage, "planet1_axis_tilt", tilt);
+        crate::set_stage_param(&mut stage, "planet1_axis_roll", roll);
+        assert!(crate::align_stage_ring(&mut stage, "planet1_align"));
+        let value = |id: &str| stage.params.iter().find(|p| p.id == id).unwrap().current().to_radians();
+        let (t, l) = (value("planet1_ring_tilt"), value("planet1_ring_roll"));
+        let (tilt, roll) = (f64::to_radians(tilt), f64::to_radians(roll));
+        // the normal of the ring is the axis, one way or the other
+        let ring = [-l.sin() * t.cos(), l.cos() * t.cos(), t.sin()];
+        let axis = [roll.sin() * tilt.cos(), roll.cos() * tilt.cos(), tilt.sin()];
+        let along: f64 = ring.iter().zip(axis).map(|(a, b)| a * b).sum();
+        assert!(along.abs() > 0.999, "{along}");
+        assert!(t >= 0.0);
+    }
+}
+
+#[test]
+fn every_scene_setting_reaches_its_targets_at_both_ends() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scenes");
+    let mut cut = Vec::new();
+    for folder in std::fs::read_dir(dir).unwrap() {
+        let name = folder.unwrap().file_name().into_string().unwrap();
+        let Ok(text) = std::fs::read_to_string(format!("{dir}/{name}/scene.json")) else { continue };
+        let base = StageState::from_json(&text).unwrap();
+        for p in base.params.iter().filter(|p| !p.color && !p.is_button()) {
+            let ends = if p.options.is_empty() { [p.min, p.max] } else { [0.0, (p.options.len() - 1) as f64] };
+            for end in ends {
+                let mut stage = base.clone();
+                crate::set_stage_param(&mut stage, &p.id, end);
+                let (mut cameras, mut extras) = (Vec::new(), crate::Extras::default());
+                let mut scene = crate::SceneProps { stage: &mut stage, cameras: &mut cameras, extras: &mut extras };
+                for target in &p.targets {
+                    let wanted = target.offset + target.scale * p.bounded(end);
+                    // a target on a group of objects ("*") has no single value to read back
+                    let Some(got) = scene.get(&target.path) else { continue };
+                    let switch = matches!(PropKind::of(&target.path), PropKind::Switch);
+                    let expected = if switch { f64::from(u8::from(wanted > 0.5)) } else if matches!(PropKind::of(&target.path), PropKind::Integer) { wanted.round() } else { wanted };
+                    if (got - expected).abs() > 1e-6 {
+                        cut.push(format!("{name} {}={end} -> {} is {got}, not {expected}", p.id, target.path));
+                    }
+                }
+            }
+        }
+    }
+    assert!(cut.is_empty(), "{}", cut.join("\n"));
+}

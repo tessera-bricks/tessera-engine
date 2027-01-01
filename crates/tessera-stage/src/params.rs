@@ -77,15 +77,108 @@ pub struct ParamSpec {
     /// A colour, not a slider: `default` and `value` hold `0xRRGGBB`, and each target is the base path of a colour (`scatter/rocks/tint`), whose
     /// `/r`, `/g` and `/b` it writes. A colour is not a row of the timeline (its channels are, under the object they belong to).
     pub color: bool,
+    /// A button, not a slider: pressing it draws a balanced palette into these colour settings. Its value counts the draws.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shuffle: Option<Shuffle>,
+    /// A button that lays a ring square to the axis of its planet. Its value counts the presses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
+}
+
+/// What a button of [`ParamSpec::align`] reads and writes: ids of settings, angles in degrees.
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Align {
+    pub axis_tilt: String,
+    pub axis_roll: String,
+    pub ring_tilt: String,
+    pub ring_roll: String,
+}
+
+/// The tilt and lean of a ring whose plane is square to an axis leaning `roll` across the view and `tilt` towards the viewer
+/// (degrees). A ring's tilt is never negative: an axis pointing away gives the same plane as its opposite.
+pub fn ring_square_to(tilt: f64, roll: f64) -> (f64, f64) {
+    let (tilt, roll) = (tilt.to_radians(), roll.to_radians());
+    // the axis: right, up, towards the viewer
+    let mut n = [roll.sin() * tilt.cos(), roll.cos() * tilt.cos(), tilt.sin()];
+    if n[2] < -1e-9 {
+        n = n.map(|c| -c);
+    }
+    let lean = if n[0].hypot(n[1]) < 1e-9 { 0.0 } else { (-n[0]).atan2(n[1]).to_degrees() };
+    (n[2].clamp(-1.0, 1.0).asin().to_degrees().max(0.0), lean)
+}
+
+/// What a palette button ([`ParamSpec::shuffle`]) writes.
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Shuffle {
+    /// The three colour settings it fills.
+    pub colors: Vec<String>,
+    /// The palette is one for a glowing surface (dark ground, bright accent) while the setting `param` has one of `any_of`.
+    pub param: String,
+    pub any_of: Vec<f64>,
 }
 
 impl Default for ParamSpec {
     fn default() -> Self {
-        ParamSpec { id: String::new(), label: String::new(), group: None, min: 0.0, max: 1.0, unit: None, default: 0.0, value: None, targets: Vec::new(), options: Vec::new(), show_when: None, tab: None, advanced: false, color: false }
+        ParamSpec { id: String::new(), label: String::new(), group: None, min: 0.0, max: 1.0, unit: None, default: 0.0, value: None, targets: Vec::new(), options: Vec::new(), show_when: None, tab: None, advanced: false, color: false, shuffle: None, align: None }
     }
 }
 
 impl ParamSpec {
+    /// An on/off setting: two options and an id ending in `_on`.
+    /// Pressed, not set: no slider, no row in the timeline.
+    pub fn is_button(&self) -> bool {
+        self.shuffle.is_some() || self.align.is_some()
+    }
+
+    pub fn is_switch(&self) -> bool {
+        self.options.len() == 2 && self.id.ends_with("_on")
+    }
+
+    /// A number of things or one of a few choices: it has no in-between.
+    pub fn is_whole(&self) -> bool {
+        const COUNTED: [&str; 5] = ["/count", "/shards", "/pieces", "/seed", "/visible"];
+        !self.options.is_empty() || self.targets.iter().any(|t| COUNTED.iter().any(|c| t.path.ends_with(c)))
+    }
+
+    /// What one notch of a slider or of a drag moves it by.
+    pub fn step(&self) -> f64 {
+        let span = (self.max - self.min).abs();
+        if self.is_whole() || matches!(self.unit.as_deref(), Some("%" | "\u{b0}")) {
+            1.0
+        } else if span <= 6.0 {
+            0.01
+        } else if span <= 60.0 {
+            0.1
+        } else {
+            1.0
+        }
+    }
+
+    /// The lowest and highest numbers it takes; `None` for an angle that covers the whole circle, which may go round.
+    pub fn bounds(&self) -> Option<(f64, f64)> {
+        if !self.options.is_empty() {
+            return Some((0.0, (self.options.len() - 1) as f64));
+        }
+        if self.unit.as_deref() == Some("\u{b0}") && self.max - self.min >= 360.0 {
+            return None;
+        }
+        (self.max > self.min).then_some((self.min, self.max))
+    }
+
+    /// `value` as the setting can take it: one of its options for a choice, whole for a count. A plain number is left as
+    /// it is (the range is that of the sliders, a scene or a script may go further).
+    pub fn bounded(&self, value: f64) -> f64 {
+        if !self.options.is_empty() {
+            value.round().clamp(0.0, (self.options.len() - 1) as f64)
+        } else if self.is_whole() {
+            value.round()
+        } else {
+            value
+        }
+    }
+
     /// The panel tab this setting belongs to (`sky`, `ground`, `structure`, `render`). One saved before tabs existed (no `tab`) is
     /// placed by what it drives: the sky, the sun and the fog go to the sky tab, walls, solids, platform and cavern to structure,
     /// the exposure to render, anything else to the ground.

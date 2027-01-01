@@ -518,7 +518,7 @@ impl Renderer {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Renderer {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("brick shader"),
-            source: wgpu::ShaderSource::Wgsl(format!("{}\n{}", include_str!("shader.wgsl"), include_str!("stage.wgsl")).into()),
+            source: wgpu::ShaderSource::Wgsl(format!("{}\n{}\n{}\n{}\n{}", include_str!("shader.wgsl"), include_str!("stage.wgsl"), include_str!("sky_planets.wgsl"), include_str!("sky_aerial.wgsl"), include_str!("sky_space.wgsl")).into()),
         });
 
         let uniform = |binding_size: u64, dynamic: bool| wgpu::BindGroupLayoutEntry {

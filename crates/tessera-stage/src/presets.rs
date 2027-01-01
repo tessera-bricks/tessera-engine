@@ -7,7 +7,7 @@ use crate::texture::Procedural;
 
 /// The settings that come with the library: four written as code, then the scenes of `scenes/` that
 /// were validated and are shipped inside it (so they work in the browser too, with nothing to fetch).
-pub const PRESET_NAMES: [&str; 12] = ["desert", "studio", "showroom", "plateau", "baseplate", "vallee-montagneuse", "desert-arctic", "desert-toundra", "marecage", "jungle", "ocean-tropical", "ocean-arctic"];
+pub const PRESET_NAMES: [&str; 15] = ["desert", "studio", "showroom", "plateau", "baseplate", "vallee-montagneuse", "desert-arctic", "desert-toundra", "marecage", "jungle", "ocean-tropical", "ocean-arctic", "parking", "racetrack", "aerial"];
 
 /// `scenes/desert/scene.json`, written by that folder's `scene.py`: the default setting.
 const DESERT: &str = include_str!("../../../scenes/desert/scene.json");
@@ -33,6 +33,11 @@ const OCEAN_TROPICAL: &str = include_str!("../../../scenes/ocean-tropical/scene.
 /// `scenes/ocean-arctic/scene.json`, written by that folder's `scene.py`.
 const OCEAN_ARCTIC: &str = include_str!("../../../scenes/ocean-arctic/scene.json");
 
+/// An underground car park: concrete, painted bays, pipes and neon tubes under a closed ceiling.
+const PARKING: &str = include_str!("../../../scenes/parking/scene.json");
+const RACETRACK: &str = include_str!("../../../scenes/racetrack/scene.json");
+const AERIAL: &str = include_str!("../../../scenes/aerial/scene.json");
+
 /// Strengths the realistic render mode asks of the `default` light setup.
 const MODE_AMBIENT: f64 = 0.15;
 const MODE_KEY: f64 = 2.5;
@@ -46,6 +51,9 @@ fn lights(name: &str) -> Vec<LightSpec> {
 /// renderer must be given the panorama (`Renderer::set_environment`).
 pub fn environment() -> StageState {
     StageState {
+        spots: Vec::new(),
+        spot: 0.0,
+        raised: 0.0,
         placement: Default::default(),
         decorator: String::new(),
         exposure: 1.0,
@@ -74,6 +82,9 @@ pub fn environment() -> StageState {
 /// Photo studio: soft white floor and backdrop, key / fill / rim lights and a softbox.
 fn studio() -> StageState {
     StageState {
+        spots: Vec::new(),
+        spot: 0.0,
+        raised: 0.0,
         placement: Default::default(),
         decorator: String::new(),
         exposure: 0.9,
@@ -120,6 +131,9 @@ fn showroom() -> StageState {
         LightSpec::new(id, Spot { position, target, angle, penumbra }).with_color(color).with_intensity(intensity)
     };
     StageState {
+        spots: Vec::new(),
+        spot: 0.0,
+        raised: 0.0,
         placement: Default::default(),
         decorator: String::new(),
         exposure: 1.0,
@@ -265,6 +279,9 @@ fn plateau() -> StageState {
         ..SolidSpec::new("ring-tube", SolidShape::Torus)
     });
     StageState {
+        spots: Vec::new(),
+        spot: 0.0,
+        raised: 0.0,
         placement: Default::default(),
         decorator: String::new(),
         exposure: 1.0,
@@ -302,6 +319,9 @@ fn plateau() -> StageState {
 /// On a green brick baseplate under a clear blue sky.
 fn baseplate() -> StageState {
     StageState {
+        spots: Vec::new(),
+        spot: 0.0,
+        raised: 0.0,
         placement: Default::default(),
         decorator: String::new(),
         exposure: 1.0,
@@ -337,6 +357,9 @@ pub fn preset(name: &str) -> Option<StageState> {
         "jungle" => StageState::from_json(JUNGLE).ok(),
         "ocean-tropical" => StageState::from_json(OCEAN_TROPICAL).ok(),
         "ocean-arctic" => StageState::from_json(OCEAN_ARCTIC).ok(),
+        "parking" => StageState::from_json(PARKING).ok(),
+        "racetrack" => StageState::from_json(RACETRACK).ok(),
+        "aerial" => StageState::from_json(AERIAL).ok(),
         "studio" => Some(studio()),
         "showroom" => Some(showroom()),
         "plateau" => Some(plateau()),

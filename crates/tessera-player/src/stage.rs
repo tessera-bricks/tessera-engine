@@ -89,7 +89,11 @@ impl Stage {
                 // the points of interest belong to the shot, not to the look of the setting
                 let pois = std::mem::take(&mut self.state.pois);
                 let compositions = std::mem::take(&mut self.state.compositions);
-                self.state = s;
+                let left = std::mem::replace(&mut self.state, s);
+                // what was added to the sky follows to another setting (going back to the same one takes it away)
+                if self.preset != name {
+                    self.state.carry_bodies(&left);
+                }
                 self.state.pois = pois;
                 self.state.compositions = compositions;
                 self.preset = name.to_string();
@@ -132,7 +136,7 @@ impl Stage {
             .state
             .lighting
             .iter()
-            .filter(|l| l.enabled)
+            .filter(|l| l.enabled && l.id != "sun2" && l.id != "sun3")
             .filter_map(|l| match l.kind {
                 LightKind::Directional { azimuth, elevation } => Some((l.cast_shadow, azimuth, elevation)),
                 _ => None,

@@ -186,6 +186,9 @@ impl PropKind {
                 _ => None,
             };
         }
+        if !path.contains("assembly/") {
+            return property_range(path);
+        }
         let (_, name) = path.rsplit_once("assembly/")?;
         match name {
             "progress" => Some((0.0, 1.0)),
@@ -200,7 +203,12 @@ impl PropKind {
     pub fn of(path: &str) -> PropKind {
         let last = path.rsplit('/').next().unwrap_or("");
         match last {
-            "enabled" | "shadow" => PropKind::Switch,
+            "enabled" | "shadow" | "from_model" => PropKind::Switch,
+            "own_colors" | "axis_guide" | "shown" | "guide" if path.starts_with("sky/aerial/") => PropKind::Switch,
+            "kind" | "ring" | "ring_style" | "facets" | "pieces" | "shards" | "suns" | "planet_count" if path.starts_with("sky/aerial/") => PropKind::Integer,
+            "count" if path.starts_with("scatter/") => PropKind::Integer,
+            "spot" if path == "stage/spot" => PropKind::Integer,
+            "visible" if path.starts_with("solids/") => PropKind::Switch,
             "r" | "g" | "b" => PropKind::Channel,
             "step" if path == "model/step" => PropKind::Integer,
             "mode" | "scatter" | "order" | "unit" if path.contains("assembly/") => PropKind::Choice,
@@ -209,6 +217,84 @@ impl PropKind {
             "edges" | "conditional" if path.starts_with("model/") => PropKind::Switch,
             _ => PropKind::Number,
         }
+    }
+}
+
+/// The bounds of the numbers of the setting, the cameras and the model that have some. Positions, turns and azimuths
+/// have none.
+fn property_range(path: &str) -> Option<(f64, f64)> {
+    const ANY: f64 = 100_000.0;
+    let (object, _) = path.split_once('/')?;
+    let last = path.rsplit('/').next()?;
+    if path.starts_with("sky/aerial/space/") {
+        return match last {
+            "stars" | "star_colors" | "band" | "nebula" | "nebula_cover" | "shown" | "guide" => Some((0.0, 1.0)),
+            "axis" => Some((-90.0, 90.0)),
+            "star_brightness" | "glow" => Some((0.0, 4.0)),
+            "nebula_scale" => Some((0.1, 8.0)),
+            "nebula_seed" => Some((0.0, 1000.0)),
+            "size" => Some((0.5, 60.0)),
+            "elevation" => Some((-90.0, 90.0)),
+            "detail" => Some((0.0, 8.0)),
+            "twist" => Some((0.0, 6.0)),
+            _ => None,
+        };
+    }
+    if path.starts_with("sky/aerial/") {
+        return match last {
+            "cloud_height" => Some((-60.0, 60.0)),
+            "cloud_depth" => Some((1.0, 60.0)),
+            "cirrus" => Some((0.0, 1.0)),
+            "suns" => Some((1.0, 3.0)),
+            "planet_count" => Some((0.0, 3.0)),
+            "kind" => Some((0.0, 7.0)),
+            "facets" => Some((0.0, 4.0)),
+            "ring" => Some((0.0, 2.0)),
+            "ring_style" => Some((0.0, 4.0)),
+            "pieces" => Some((5.0, 24.0)),
+            "shards" => Some((0.0, 32.0)),
+            "size" if path.contains("/planets/") => Some((0.0, 70.0)),
+            "size" => Some((0.0, 20.0)),
+            "elevation" => Some((-90.0, 90.0)),
+            "swirl" | "haze" | "cover" | "lights" | "explode" | "asteroid" | "shard_length" | "crater_amount" | "crater_shape" | "crater_spread" | "own_colors" | "axis_guide" => Some((0.0, 1.0)),
+            "seed" => Some((0.0, 1000.0)),
+            "ring_size" => Some((1.1, 4.0)),
+            "ring_width" => Some((0.01, 2.0)),
+            "ring_thickness" => Some((0.0, 0.4)),
+            "ring_tilt" => Some((0.0, 90.0)),
+            _ => None,
+        };
+    }
+    match (object, last) {
+        ("stage", "exposure" | "environment") => Some((0.0, 10.0)),
+        ("stage", "spot") => Some((0.0, ANY)),
+        ("model", "scale") => Some((0.0, 1000.0)),
+        // 0: not set
+        ("view" | "cameras", "fov") => Some((0.0, 120.0)),
+        ("view", "pitch") => Some((-89.0, 89.0)),
+        ("view" | "cameras", "distance") | ("cameras", "focus" | "aperture") => Some((0.0, ANY)),
+        ("lights", "intensity") => Some((0.0, 100.0)),
+        ("lights", "penumbra") => Some((0.0, 1.0)),
+        ("lights", "angle") => Some((0.0, 180.0)),
+        ("lights", "radius" | "width" | "height") => Some((0.0, ANY)),
+        ("lights" | "sky", "elevation" | "sun_elevation") => Some((-90.0, 90.0)),
+        ("sky", "coverage" | "haze") => Some((0.0, 1.0)),
+        ("sky", "cloud_scale" | "sun_glow" | "sun_size") => Some((0.0, 20.0)),
+        // the relief has a roughness of its own, which goes higher
+        ("ground", "roughness") if path.starts_with("ground/style/") => Some((0.0, 10.0)),
+        ("ground" | "platform" | "walls" | "solids", "reflection" | "roughness" | "metalness" | "opacity") => Some((0.0, 1.0)),
+        ("ground" | "platform", "reflection_blur") => Some((0.0, 10.0)),
+        ("ground", "density") if path.starts_with("ground/fog/") => Some((0.0, 1.0)),
+        ("ground", "start" | "end") if path.starts_with("ground/fog/") => Some((0.0, ANY)),
+        ("ground", "steps") => Some((0.0, 64.0)),
+        ("ground", "warp" | "ridge" | "terracing" | "crest") if path.starts_with("ground/style/") => Some((0.0, ANY)),
+        ("ground", "level" | "moss" | "rough") if path.starts_with("ground/trail/") => Some((0.0, 1.0)),
+        ("waterfalls", "top" | "foam") => Some((0.0, 1.0)),
+        ("waterfalls", "width" | "pool" | "length") => Some((0.0, ANY)),
+        ("scatter", "count") => Some((0.0, 100_000.0)),
+        ("scatter", "size" | "min_radius" | "max_radius" | "min_gap") => Some((0.0, ANY)),
+        ("scatter", "size_var" | "flat" | "heading_var" | "snow") => Some((0.0, 1.0)),
+        _ => None,
     }
 }
 
@@ -291,6 +377,7 @@ const SUFFIXES: &[&str] = &[
     "angle", "penumbra", "radius", "width", "height", "azimuth", "elevation", "color/r", "color/g", "color/b", "ground_color/r", "ground_color/g", "ground_color/b",
     // Sky
     "coverage", "cloud_scale", "haze", "sun_glow", "sun_size", "sun_azimuth", "sun_elevation", "zenith/r", "zenith/g", "zenith/b", "horizon/r", "horizon/g", "horizon/b", "sun_color/r", "sun_color/g", "sun_color/b", "ground/r", "ground/g", "ground/b",
+    "aerial/cloud_height", "aerial/cloud_depth", "aerial/cirrus", "aerial/drift", "aerial/suns", "aerial/sun2/azimuth", "aerial/sun2/elevation", "aerial/sun2/size", "aerial/sun3/azimuth", "aerial/sun3/elevation", "aerial/sun3/size", "aerial/planet_count", "aerial/space/stars", "aerial/space/star_brightness", "aerial/space/star_colors", "aerial/space/band", "aerial/space/nebula", "aerial/space/nebula_cover", "aerial/space/nebula_scale", "aerial/space/nebula_seed", "aerial/space/nebula_color_a/r", "aerial/space/nebula_color_a/g", "aerial/space/nebula_color_a/b", "aerial/space/nebula_color_b/r", "aerial/space/nebula_color_b/g", "aerial/space/nebula_color_b/b", "aerial/space/nebula_color_c/r", "aerial/space/nebula_color_c/g", "aerial/space/nebula_color_c/b", "aerial/space/galaxy/shown", "aerial/space/galaxy/azimuth", "aerial/space/galaxy/elevation", "aerial/space/galaxy/size", "aerial/space/galaxy/tilt", "aerial/space/galaxy/roll", "aerial/space/galaxy/turn", "aerial/space/galaxy/axis", "aerial/space/galaxy/guide", "aerial/space/galaxy/glow", "aerial/space/galaxy/detail", "aerial/space/galaxy/twist", "aerial/space/pulsar/shown", "aerial/space/pulsar/azimuth", "aerial/space/pulsar/elevation", "aerial/space/pulsar/size", "aerial/space/pulsar/tilt", "aerial/space/pulsar/roll", "aerial/space/pulsar/turn", "aerial/space/pulsar/axis", "aerial/space/pulsar/guide", "aerial/space/pulsar/glow", "aerial/space/pulsar/detail", "aerial/space/pulsar/twist", "aerial/space/black_hole/shown", "aerial/space/black_hole/azimuth", "aerial/space/black_hole/elevation", "aerial/space/black_hole/size", "aerial/space/black_hole/tilt", "aerial/space/black_hole/roll", "aerial/space/black_hole/turn", "aerial/space/black_hole/axis", "aerial/space/black_hole/guide", "aerial/space/black_hole/glow", "aerial/space/black_hole/detail", "aerial/space/black_hole/twist", "aerial/space/galaxy/color_a/r", "aerial/space/galaxy/color_a/g", "aerial/space/galaxy/color_a/b", "aerial/space/galaxy/color_b/r", "aerial/space/galaxy/color_b/g", "aerial/space/galaxy/color_b/b", "aerial/space/pulsar/color_a/r", "aerial/space/pulsar/color_a/g", "aerial/space/pulsar/color_a/b", "aerial/space/pulsar/color_b/r", "aerial/space/pulsar/color_b/g", "aerial/space/pulsar/color_b/b", "aerial/space/black_hole/color_a/r", "aerial/space/black_hole/color_a/g", "aerial/space/black_hole/color_a/b", "aerial/space/black_hole/color_b/r", "aerial/space/black_hole/color_b/g", "aerial/space/black_hole/color_b/b", "aerial/planets/0/kind", "aerial/planets/0/size", "aerial/planets/0/azimuth", "aerial/planets/0/elevation", "aerial/planets/0/swirl", "aerial/planets/0/rotation", "aerial/planets/0/haze", "aerial/planets/0/seed", "aerial/planets/0/own_colors", "aerial/planets/0/shards", "aerial/planets/0/shard_length", "aerial/planets/0/asteroid", "aerial/planets/0/facets", "aerial/planets/0/axis_tilt", "aerial/planets/0/axis_roll", "aerial/planets/0/axis_guide", "aerial/planets/0/explode", "aerial/planets/0/pieces", "aerial/planets/0/crater_amount", "aerial/planets/0/crater_shape", "aerial/planets/0/crater_spread", "aerial/planets/0/ring", "aerial/planets/0/ring_style", "aerial/planets/0/ring_size", "aerial/planets/0/ring_width", "aerial/planets/0/ring_thickness", "aerial/planets/0/ring_tilt", "aerial/planets/0/ring_roll", "aerial/planets/0/cover", "aerial/planets/0/lights", "aerial/planets/1/kind", "aerial/planets/1/size", "aerial/planets/1/azimuth", "aerial/planets/1/elevation", "aerial/planets/1/swirl", "aerial/planets/1/rotation", "aerial/planets/1/haze", "aerial/planets/1/seed", "aerial/planets/1/own_colors", "aerial/planets/1/shards", "aerial/planets/1/shard_length", "aerial/planets/1/asteroid", "aerial/planets/1/facets", "aerial/planets/1/axis_tilt", "aerial/planets/1/axis_roll", "aerial/planets/1/axis_guide", "aerial/planets/1/explode", "aerial/planets/1/pieces", "aerial/planets/1/crater_amount", "aerial/planets/1/crater_shape", "aerial/planets/1/crater_spread", "aerial/planets/1/ring", "aerial/planets/1/ring_style", "aerial/planets/1/ring_size", "aerial/planets/1/ring_width", "aerial/planets/1/ring_thickness", "aerial/planets/1/ring_tilt", "aerial/planets/1/ring_roll", "aerial/planets/1/cover", "aerial/planets/1/lights", "aerial/planets/2/kind", "aerial/planets/2/size", "aerial/planets/2/azimuth", "aerial/planets/2/elevation", "aerial/planets/2/swirl", "aerial/planets/2/rotation", "aerial/planets/2/haze", "aerial/planets/2/seed", "aerial/planets/2/own_colors", "aerial/planets/2/shards", "aerial/planets/2/shard_length", "aerial/planets/2/asteroid", "aerial/planets/2/facets", "aerial/planets/2/axis_tilt", "aerial/planets/2/axis_roll", "aerial/planets/2/axis_guide", "aerial/planets/2/explode", "aerial/planets/2/pieces", "aerial/planets/2/crater_amount", "aerial/planets/2/crater_shape", "aerial/planets/2/crater_spread", "aerial/planets/2/ring", "aerial/planets/2/ring_style", "aerial/planets/2/ring_size", "aerial/planets/2/ring_width", "aerial/planets/2/ring_thickness", "aerial/planets/2/ring_tilt", "aerial/planets/2/ring_roll", "aerial/planets/2/cover", "aerial/planets/2/lights",
     // Ground, platform, walls, solids
     "fog/start", "fog/end", "fog/density", "water/level", "water/roughness", "water/hole", "water/variation", "water/wave_height", "water/wave_scale", "water/wave_phase", "water/calm", "water/seabed", "water/foam", "water/shore_foam", "water/color/r", "water/color/g", "water/color/b",
     "style/enabled", "style/depth", "style/floor_width", "style/slope_width", "style/meander", "style/steps", "style/bench", "style/roughness", "style/strata_height", "style/gain",
@@ -338,6 +425,7 @@ impl SceneProps<'_> {
                     _ => None,
                 }
             }
+            ["stage", "spot"] => Some(Loc::Num(&mut self.stage.spot)),
             ["stage", "exposure"] => Some(Loc::Num(&mut self.stage.exposure)),
             ["stage", "environment"] => Some(Loc::Num(&mut self.stage.environment_intensity)),
             ["stage", "enabled"] => Some(Loc::Switch(&mut self.extras.stage_on)),
@@ -355,14 +443,122 @@ impl SceneProps<'_> {
                     ["horizon", ch] => Some(Loc::Channel(&mut c.horizon, shift(ch)?)),
                     ["sun_color", ch] => Some(Loc::Channel(&mut c.sun_color, shift(ch)?)),
                     ["ground", ch] => Some(Loc::Channel(&mut c.ground, shift(ch)?)),
+                    ["aerial", rest @ ..] => {
+                        let a = c.aerial.as_mut()?;
+                        match rest {
+                            ["cloud_height"] => Some(Loc::Num(&mut a.cloud_height)),
+                            ["cloud_depth"] => Some(Loc::Num(&mut a.cloud_depth)),
+                            ["cirrus"] => Some(Loc::Num(&mut a.cirrus)),
+                            ["drift"] => Some(Loc::Num(&mut a.drift)),
+                            ["suns"] => Some(Loc::Num(&mut a.suns)),
+                            ["planet_count"] => Some(Loc::Num(&mut a.planet_count)),
+                            ["planets", k, rest @ ..] => {
+                                let p = a.planets.get_mut(index(k)?)?;
+                                match rest {
+                                    ["kind"] => Some(Loc::Num(&mut p.kind)),
+                                    ["size"] => Some(Loc::Num(&mut p.size)),
+                                    ["azimuth"] => Some(Loc::Num(&mut p.azimuth)),
+                                    ["elevation"] => Some(Loc::Num(&mut p.elevation)),
+                                    ["swirl"] => Some(Loc::Num(&mut p.swirl)),
+                                    ["rotation"] => Some(Loc::Num(&mut p.rotation)),
+                                    ["haze"] => Some(Loc::Num(&mut p.haze)),
+                                    ["seed"] => Some(Loc::Num(&mut p.seed)),
+                                    ["own_colors"] => Some(Loc::Num(&mut p.own_colors)),
+                                    ["shards"] => Some(Loc::Num(&mut p.shards)),
+                                    ["shard_length"] => Some(Loc::Num(&mut p.shard_length)),
+                                    ["asteroid"] => Some(Loc::Num(&mut p.asteroid)),
+                                    ["facets"] => Some(Loc::Num(&mut p.facets)),
+                                    ["axis_tilt"] => Some(Loc::Num(&mut p.axis_tilt)),
+                                    ["axis_roll"] => Some(Loc::Num(&mut p.axis_roll)),
+                                    ["axis_guide"] => Some(Loc::Num(&mut p.axis_guide)),
+                                    ["explode"] => Some(Loc::Num(&mut p.explode)),
+                                    ["pieces"] => Some(Loc::Num(&mut p.pieces)),
+                                    ["crater_amount"] => Some(Loc::Num(&mut p.crater_amount)),
+                                    ["crater_shape"] => Some(Loc::Num(&mut p.crater_shape)),
+                                    ["crater_spread"] => Some(Loc::Num(&mut p.crater_spread)),
+                                    ["ring"] => Some(Loc::Num(&mut p.ring)),
+                                    ["ring_style"] => Some(Loc::Num(&mut p.ring_style)),
+                                    ["ring_size"] => Some(Loc::Num(&mut p.ring_size)),
+                                    ["ring_width"] => Some(Loc::Num(&mut p.ring_width)),
+                                    ["ring_thickness"] => Some(Loc::Num(&mut p.ring_thickness)),
+                                    ["ring_tilt"] => Some(Loc::Num(&mut p.ring_tilt)),
+                                    ["ring_roll"] => Some(Loc::Num(&mut p.ring_roll)),
+                                    ["cover"] => Some(Loc::Num(&mut p.cover)),
+                                    ["lights"] => Some(Loc::Num(&mut p.lights)),
+                                    ["color_a", ch] => Some(Loc::Channel(&mut p.color_a, shift(ch)?)),
+                                    ["color_b", ch] => Some(Loc::Channel(&mut p.color_b, shift(ch)?)),
+                                    ["color_c", ch] => Some(Loc::Channel(&mut p.color_c, shift(ch)?)),
+                                    _ => None,
+                                }
+                            }
+                            ["space", rest @ ..] => {
+                                let s = a.space.as_mut()?;
+                                match rest {
+                                    ["stars"] => Some(Loc::Num(&mut s.stars)),
+                                    ["star_brightness"] => Some(Loc::Num(&mut s.star_brightness)),
+                                    ["star_colors"] => Some(Loc::Num(&mut s.star_colors)),
+                                    ["band"] => Some(Loc::Num(&mut s.band)),
+                                    ["nebula"] => Some(Loc::Num(&mut s.nebula)),
+                                    ["nebula_cover"] => Some(Loc::Num(&mut s.nebula_cover)),
+                                    ["nebula_scale"] => Some(Loc::Num(&mut s.nebula_scale)),
+                                    ["nebula_seed"] => Some(Loc::Num(&mut s.nebula_seed)),
+                                    ["nebula_color_a", ch] => Some(Loc::Channel(&mut s.nebula_color_a, shift(ch)?)),
+                                    ["nebula_color_b", ch] => Some(Loc::Channel(&mut s.nebula_color_b, shift(ch)?)),
+                                    ["nebula_color_c", ch] => Some(Loc::Channel(&mut s.nebula_color_c, shift(ch)?)),
+                                    [object @ ("galaxy" | "pulsar" | "black_hole"), rest @ ..] => {
+                                        let o = match *object {
+                                            "galaxy" => &mut s.galaxy,
+                                            "pulsar" => &mut s.pulsar,
+                                            _ => &mut s.black_hole,
+                                        };
+                                        match rest {
+                                            ["shown"] => Some(Loc::Num(&mut o.shown)),
+                                            ["azimuth"] => Some(Loc::Num(&mut o.azimuth)),
+                                            ["elevation"] => Some(Loc::Num(&mut o.elevation)),
+                                            ["size"] => Some(Loc::Num(&mut o.size)),
+                                            ["tilt"] => Some(Loc::Num(&mut o.tilt)),
+                                            ["roll"] => Some(Loc::Num(&mut o.roll)),
+                                            ["turn"] => Some(Loc::Num(&mut o.turn)),
+                                            ["axis"] => Some(Loc::Num(&mut o.axis)),
+                                            ["guide"] => Some(Loc::Num(&mut o.guide)),
+                                            ["glow"] => Some(Loc::Num(&mut o.glow)),
+                                            ["detail"] => Some(Loc::Num(&mut o.detail)),
+                                            ["twist"] => Some(Loc::Num(&mut o.twist)),
+                                            ["color_a", ch] => Some(Loc::Channel(&mut o.color_a, shift(ch)?)),
+                                            ["color_b", ch] => Some(Loc::Channel(&mut o.color_b, shift(ch)?)),
+                                            _ => None,
+                                        }
+                                    }
+                                    _ => None,
+                                }
+                            }
+                            [sun @ ("sun2" | "sun3"), rest @ ..] => {
+                                let s = if *sun == "sun2" { &mut a.sun2 } else { &mut a.sun3 };
+                                match rest {
+                                    ["azimuth"] => Some(Loc::Num(&mut s.azimuth)),
+                                    ["elevation"] => Some(Loc::Num(&mut s.elevation)),
+                                    ["size"] => Some(Loc::Num(&mut s.size)),
+                                    ["color", ch] => Some(Loc::Channel(&mut s.color, shift(ch)?)),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        }
+                    }
                     _ => None,
                 }
             }
             ["ground", rest @ ..] => {
                 let g = self.stage.ground.as_mut()?;
                 match rest {
+                    ["texture", "material", "wear"] => g.texture.material.as_mut().map(|m| Loc::Num(&mut m.wear)),
+                    ["texture", "material", "wet"] => g.texture.material.as_mut().map(|m| Loc::Num(&mut m.wet)),
+                    ["texture", "material", "joints"] => g.texture.material.as_mut().map(|m| Loc::Num(&mut m.joints)),
+                    ["texture", "material", "cracks"] => g.texture.material.as_mut().map(|m| Loc::Num(&mut m.cracks)),
+                    ["texture", "material", "stains"] => g.texture.material.as_mut().map(|m| Loc::Num(&mut m.stains)),
                     ["size"] => Some(Loc::Num(&mut g.size)),
                     ["relief"] => Some(Loc::Num(&mut g.relief)),
+                    ["roll", "height"] => g.roll.as_mut().map(|r| Loc::Num(&mut r.height)),
                     ["relief_scale"] => Some(Loc::Num(&mut g.relief_scale)),
                     ["edge_fade"] => Some(Loc::Num(&mut g.edge_fade)),
                     ["variation"] => Some(Loc::Num(&mut g.variation)),
@@ -592,15 +788,22 @@ impl SceneProps<'_> {
                 let p = self.stage.pois.iter_mut().find(|p| p.id == *id)?;
                 p.position.get_mut(index(k)?).map(Loc::Num)
             }
+            ["spots", id, "along"] => self.stage.spots.iter_mut().find(|s| s.id == *id).map(|s| Loc::Num(&mut s.along)),
             ["solids", id, rest @ ..] => {
                 let s = self.stage.solids.iter_mut().find(|s| s.id == *id)?;
                 match rest {
                     ["position", k] => s.position.get_mut(index(k)?).map(Loc::Num),
                     ["size", k] => s.size.get_mut(index(k)?).map(Loc::Num),
+                    ["visible"] => Some(Loc::Switch(&mut s.visible)),
                     ["emissive"] => Some(Loc::Num(&mut s.emissive)),
                     ["roughness"] => Some(Loc::Num(&mut s.roughness)),
                     ["metalness"] => Some(Loc::Num(&mut s.metalness)),
                     ["color", ch] => Some(Loc::Channel(&mut s.color, shift(ch)?)),
+                    ["material", "joints"] => s.material.as_mut().map(|m| Loc::Num(&mut m.joints)),
+                    ["material", "diamond"] => s.material.as_mut().map(|m| Loc::Num(&mut m.diamond)),
+                    ["material", "wave"] => s.material.as_mut().map(|m| Loc::Num(&mut m.wave)),
+                    ["material", "angle"] => s.material.as_mut().map(|m| Loc::Num(&mut m.angle)),
+                    ["material", "contrast"] => s.material.as_mut().map(|m| Loc::Num(&mut m.contrast)),
                     _ => None,
                 }
             }
@@ -613,7 +816,7 @@ impl SceneProps<'_> {
         if object == "params" {
             // the ones that matter now: a parameter hidden by `show_when` is not listed (its keys, if any, still play)
             let all = &self.stage.params;
-            return all.iter().filter(|p| !p.color && tessera_stage::is_visible(all, p)).map(|p| format!("params/{}", p.id)).collect();
+            return all.iter().filter(|p| !p.color && !p.is_button() && tessera_stage::is_visible(all, p)).map(|p| format!("params/{}", p.id)).collect();
         }
         SUFFIXES.iter().map(|s| format!("{object}/{s}")).filter(|p| self.get(p).is_some()).collect()
     }
@@ -649,6 +852,7 @@ impl SceneProps<'_> {
         let prefix = parts[1].trim_end_matches('*').to_string();
         let ids: Vec<String> = match parts[0] {
             "walls" => self.stage.walls.iter().map(|w| w.id.clone()).collect(),
+            "spots" => self.stage.spots.iter().map(|s| s.id.clone()).collect(),
             "solids" => self.stage.solids.iter().map(|s| s.id.clone()).collect(),
             "lights" => self.stage.lighting.iter().map(|l| l.id.clone()).collect(),
             "cameras" => self.cameras.iter().map(|c| c.id.clone()).collect(),
@@ -669,6 +873,9 @@ impl SceneProps<'_> {
     /// Sets a parameter: keeps its number and writes every target.
     fn set_param(&mut self, id: &str, value: f64) -> bool {
         let Some(i) = self.stage.params.iter().position(|p| p.id == id) else { return false };
+        let p = &self.stage.params[i];
+        // a colour and a palette button hold numbers of their own; the rest stays within what the setting accepts
+        let value = if p.color || p.is_button() { value } else { p.bounded(value) };
         self.stage.params[i].value = Some(value);
         let targets = self.stage.params[i].targets.clone();
         for t in targets {
@@ -733,6 +940,7 @@ impl Animatable for SceneProps<'_> {
             Some((lo, hi)) => value.clamp(lo, hi),
             None => value,
         };
+        let value = if PropKind::of(path) == PropKind::Integer { value.round() } else { value };
         match self.locate(path) {
             Some(Loc::Orbit(position, pivot, part)) => {
                 // The other two numbers are read from where the position is now, so setting the
@@ -758,8 +966,34 @@ impl Animatable for SceneProps<'_> {
     }
 }
 
+/// Press the button `id` that lays a ring square to the axis of its planet ([`tessera_stage::ParamSpec::align`]).
+pub fn align_stage_ring(stage: &mut StageState, id: &str) -> bool {
+    let Some(p) = stage.params.iter().find(|p| p.id == id) else { return false };
+    let Some(align) = p.align.clone() else { return false };
+    let presses = p.current() + 1.0;
+    let angle = |id: &str| stage.params.iter().find(|p| p.id == id).map(|p| p.current());
+    let (Some(axis_tilt), Some(axis_roll)) = (angle(&align.axis_tilt), angle(&align.axis_roll)) else { return false };
+    let (tilt, lean) = tessera_stage::ring_square_to(axis_tilt, axis_roll);
+    set_stage_param(stage, id, presses);
+    let tilted = set_stage_param(stage, &align.ring_tilt, tilt.round());
+    set_stage_param(stage, &align.ring_roll, lean.round()) || tilted
+}
+
 /// Sets a scene parameter on a staging alone (what a settings panel has in hand): the number is kept
 /// and every target of the setting written. `false` when the scene has no such parameter.
+/// Presses a palette button ([`tessera_stage::Shuffle`]): the next palette goes into the colour settings it names.
+pub fn shuffle_stage_colors(stage: &mut StageState, id: &str) -> bool {
+    let Some(p) = stage.params.iter().find(|p| p.id == id) else { return false };
+    let Some(shuffle) = p.shuffle.clone() else { return false };
+    let draw = p.current().round().max(0.0) + 1.0;
+    let glowing = stage.params.iter().find(|p| p.id == shuffle.param).is_some_and(|p| shuffle.any_of.contains(&p.current().round()));
+    // buttons do not share their palettes: each starts from its own place
+    let from = id.bytes().fold(0u32, |n, b| n.wrapping_mul(31).wrapping_add(u32::from(b)));
+    let colors = tessera_stage::drawn_colors(glowing, from.wrapping_add(draw as u32));
+    set_stage_param(stage, id, draw);
+    shuffle.colors.iter().zip(colors).fold(false, |any, (id, c)| set_stage_param(stage, id, f64::from(c)) || any)
+}
+
 pub fn set_stage_param(stage: &mut StageState, id: &str, value: f64) -> bool {
     let (mut cameras, mut extras) = (Vec::new(), Extras::default());
     SceneProps { stage, cameras: &mut cameras, extras: &mut extras }.set(&format!("params/{id}"), value)

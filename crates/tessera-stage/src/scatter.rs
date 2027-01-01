@@ -31,6 +31,9 @@ pub enum ScatterKind {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct ScatterSpec {
+    /// Where each prop stands, `[x, z]` in model radii, instead of the random ring; they move with the setting's spots.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<[f64; 2]>,
     /// Names the group so that its density and ring can be animated (`scatter/<id>/count|min_radius|max_radius|size`); empty = not animatable.
     pub id: String,
     pub kind: ScatterKind,
@@ -75,6 +78,7 @@ pub struct ScatterSpec {
 impl Default for ScatterSpec {
     fn default() -> Self {
         ScatterSpec {
+            points: Vec::new(),
             id: String::new(),
             kind: ScatterKind::Conifer,
             count: 40,
@@ -474,6 +478,10 @@ pub fn scatter_points(spec: &ScatterSpec) -> Vec<(f64, f64)> {
 
 /// Like [`scatter_points`], never putting a prop where `skip(x, z)` (model radii) says no: a path, a clearing.
 pub fn scatter_points_avoiding(spec: &ScatterSpec, skip: &dyn Fn(f64, f64) -> bool) -> Vec<(f64, f64)> {
+    // placed by hand: where the scene says, whatever is there
+    if !spec.points.is_empty() {
+        return spec.points.iter().map(|p| (p[0], p[1])).collect();
+    }
     let mut rnd = Mulberry32::new((spec.seed + 7919) as u32);
     let (lo, hi) = (spec.min_radius, spec.max_radius.max(spec.min_radius + 0.01));
     spots(spec.count, 30, spec.min_gap, || {

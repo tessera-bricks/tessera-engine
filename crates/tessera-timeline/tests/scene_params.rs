@@ -5,7 +5,7 @@ use std::path::Path;
 use tessera_stage::StageState;
 use tessera_timeline::set_stage_param;
 
-const TABS: [&str; 4] = ["sky", "ground", "structure", "render"];
+const TABS: [&str; 5] = ["sky", "ground", "structure", "render", "place"];
 /// The ids of the shared base: any scene that has these offers them under these names.
 const OLD_PREFIXES: [&str; 8] = ["m_", "i_", "s_", "sea_", "g_", "v_", "t_", "c_"];
 
@@ -53,4 +53,16 @@ fn a_colour_parameter_writes_the_channels_of_its_target() {
     assert!(set_stage_param(&mut state, "rocks_color", 0x4a2e1e as f64));
     assert!(set_stage_param(&mut state, "rocks_dust", 0x8a6c48 as f64));
     assert_eq!((state.scatter[0].tint, state.scatter[0].snow_color), (0x4a2e1e, 0x8a6c48));
+}
+
+#[test]
+fn the_start_lights_come_on_column_by_column() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenes/racetrack/scene.json");
+    let mut state = StageState::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let lit = |s: &StageState| (0..5).map(|k| s.solids.iter().filter(|x| x.id.starts_with(&format!("start-red{k}-"))).all(|x| x.visible)).collect::<Vec<_>>();
+    assert_eq!(lit(&state), [true; 5]);
+    for n in [0, 2, 5] {
+        assert!(set_stage_param(&mut state, "start_lights", n as f64));
+        assert_eq!(lit(&state), (0..5).map(|k| k < n).collect::<Vec<_>>(), "{n} columns");
+    }
 }

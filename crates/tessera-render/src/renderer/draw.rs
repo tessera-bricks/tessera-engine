@@ -90,7 +90,7 @@ impl Renderer {
         self.fit_ground_to(views);
         self.ensure_targets(size);
         // The views that show a glossy floor get their own mirror picture (up to `MAX_MIRRORS`).
-        let reflective = self.stage.as_ref().is_some_and(|s| s.state.ground.as_ref().is_some_and(|g| g.reflection > 0.0) || s.state.platform.as_ref().is_some_and(|p| p.reflection > 0.0));
+        let reflective = self.stage.as_ref().is_some_and(|s| s.state.ground.as_ref().is_some_and(|g| g.reflection > 0.0) || s.state.platform.as_ref().is_some_and(|p| p.reflection > 0.0) || (s.state.raised > 0.0 && s.state.solids.iter().any(|x| x.visible && x.reflection > 0.0)));
         let refl_views: Vec<usize> = if reflective { views.iter().enumerate().filter(|(_, v)| v.backdrop.is_some()).map(|(i, _)| i).take(MAX_MIRRORS).collect() } else { Vec::new() };
         // One more set of globals per mirror: the mirrored view of the floor's reflection.
         self.ensure_globals(views.len() + refl_views.len());
@@ -151,7 +151,10 @@ impl Renderer {
         }
         for (k, &vi) in refl_views.iter().enumerate() {
             let r = rects[vi];
-            let gy = (self.stage.as_ref().unwrap().ctx.ground_y - 0.2) as f32;
+            // on a raised spot, a mirroring top lies where the model stands, above the setting's ground
+            let stage = self.stage.as_ref().unwrap();
+            let raised = if stage.state.solids.iter().any(|x| x.visible && x.reflection > 0.0) { stage.state.raised * stage.ctx.radius } else { 0.0 };
+            let gy = (stage.ctx.ground_y + raised - 0.2) as f32;
             let cam = views[vi].camera;
             let eye = cam.eye();
             // y -> 2 * gy - y: the scene as seen from the other side of the floor.

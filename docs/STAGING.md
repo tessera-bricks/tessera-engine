@@ -60,6 +60,55 @@ assert_eq!(comp.cells.len(), 2);
 
 A scene can declare the few numbers worth changing (`params`): each writes its targets as `offset + scale * value`, and is animated as `params/<id>`.
 
+## Ground paint
+
+`ground.paint` is a list of flat markings that follow the relief. Each has a `shape`, a `color`, a `roughness`, a `wear` (0 new, 1 almost gone: the ground shows through) and a `layer` (higher lies over lower). Coordinates and sizes are model radii on the ground plane `[x, z]`; angles are in degrees, 0 toward +Z, 90 toward +X. Markings of one colour, roughness, wear and layer are drawn together.
+
+| Shape | Fields |
+|---|---|
+| `rect` | `at` (centre), `size` (across, along), `angle` |
+| `line` | `points`, `width`, optional `dash` (painted, gap) |
+| `arrow` | `at` (centre), `angle`, `length`, `width` (shaft), `head` (width, length) |
+| `chevron` | `at` (point), `angle`, `width`, `depth`, `thickness` |
+| `zebra` | `at`, `size`, `angle`, `stripe`, `gap`, `slant`: hatching clipped to a rectangle |
+| `bays` | `at` (centre), `angle` (into the bay), `count`, `width`, `depth`, `line`, `back_line` |
+
+```json
+{ "id": "bays", "shape": { "bays": { "at": [3.0, 0.0], "angle": 90, "count": 6, "width": 1.0, "depth": 1.8, "line": 0.04 } },
+  "color": 12171950, "roughness": 0.6, "wear": 0.4, "layer": 1, "visible": true }
+```
+
+A hills `roll` keeps one rectangle level (`flat`), and any number of discs (`pads`, `[x, z, radius]`).
+
+## Materials
+
+A texture (`ground.texture`, a wall's `texture`) and a solid may carry a `material`: concrete or asphalt worked out point by point from the position. There is no picture, so nothing repeats, and the grain is in model radii, so it follows the size of the model. It replaces the procedural pattern; `color` still tints it.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `"concrete"`, `"asphalt"` or `"grass"` |
+| `wear` | 0 to 1: polished patches, small pits |
+| `wet` | 0 to 1: puddles that darken and, on a ground with `reflection`, mirror |
+| `joints` | side of the slabs in model radii (grass: width of the mowing stripes), 0 for none |
+| `cracks` | 0 to 1 |
+| `stains` | 0 to 1: oily blotches |
+
+Ground paint takes the puddles and stains of the ground under it, unless it has a `material` of its own: a wide `line` with asphalt is a road laid on grass. A scene setting can drive `ground/texture/material/wear`, `wet`, `joints`, `cracks` and `stains`.
+
+A `checker` material is a chequered flag in the surface's colour: `joints` is the side of a cell, `diamond` stretches the squares to lozenges, `wave` ripples it like a flag in the wind, `angle` turns it and `contrast` goes from one grey (0) to black and the full colour (1). A solid's `material/joints|diamond|wave|angle|contrast` can be animated.
+
+## Spots
+
+`spots` lists places of the setting where the model can stand, and `spot` picks one by its number (a scene setting can drive it with the path `stage/spot`). Each has an `id`, a position `at` (`[x, z]` in model radii) and an `angle`, the direction the model faces there. A spot with a `path` (a list of `[x, z, angle]`) travels it instead, as far as its `along` says (0 to 100, path `spots/<id>/along`); the path closes on itself unless the spot is `open`. A spot with a `height` (a podium step) puts the model that high above the setting's ground. A solid whose top is there can mirror the model like the platform (`reflection`, 0-1). The setting moves and turns so that the chosen spot comes under the model: solids, ground paint and lamps (spot, point, area and ring lights) follow; the sun, the sky, the walls and the randomly scattered props stay. A scatter group with `points` (`[x, z]`) puts its props exactly there, and they move too. An upright solid keeps its axes, so a box of a setting with turned spots needs an `aim_at`.
+
+## Hills
+
+`ground.roll` gives soft hills that belong to the setting: `height` (the most the ground rises or sinks), `length` (from one hill to the next), `seed`, and `flat` (`[x0, z0, x1, z1]`, a part kept level). Unlike `relief`, they move with the chosen spot, and solids standing on the ground, lamps and paint follow them. The ground under the model stays level. A scene setting can drive `ground/roll/height`.
+
 ## Limits
 
 A group of scattered objects, or the stones of a ground, holds at most `scatter::MAX_PROPS`. A group asking for more room than its ring has stops when it can no longer place any.
+
+## Bodies and space over any painted sky
+
+A setting whose sky is painted (`SkySpec::Clouds`) can be given suns, neighbour planets, a galaxy, a pulsar, a black hole, and space behind them: `StageState::add_bodies` adds them to the sky (nothing shows until asked for) with their settings (`params/<id>`), `carry_bodies` takes them to another setting, `remove_planet` and `remove_sun` take one out. Their starting values come from `scenes/sky_bodies.json`, written by `scenes/tools/bodies.py`.

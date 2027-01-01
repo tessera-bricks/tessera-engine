@@ -57,18 +57,28 @@ def area(id, position, target, width=2.0, height=1.0, color="#ffffff", intensity
     return _light(id, {"area": dict(position=position, target=target, width=width, height=height)}, color, intensity, False)
 
 # --- surfaces ------------------------------------------------------------------------------------
-def tex(color="#ffffff", procedural=None, tile_size=200.0, bump=0.0, roughness=0.8, metalness=0.0, anti_tiling=False):
-    return dict(procedural=procedural, color=c(color), tile_size=tile_size, bump=bump, roughness=roughness,
+def material(kind="concrete", wear=0.0, wet=0.0, joints=0.0, cracks=0.0, stains=0.0, diamond=0.0, wave=0.0, angle=0.0, contrast=0.0):
+    """"concrete", "asphalt" or "grass" (joints = width of the mowing stripes), computed from the position (tessera_stage::MaterialSpec): its grain follows the model's size.
+    wear, wet, cracks, stains are 0-1; joints = side of the slabs in model radii (0 = none)."""
+    return dict(kind=kind, wear=wear, wet=wet, joints=joints, cracks=cracks, stains=stains,
+                **(dict(diamond=diamond, wave=wave, angle=angle, contrast=contrast) if kind == "checker" else {}))
+
+def tex(color="#ffffff", procedural=None, tile_size=200.0, bump=0.0, roughness=0.8, metalness=0.0, anti_tiling=False, material=None):
+    return dict(material=material, procedural=procedural, color=c(color), tile_size=tile_size, bump=bump, roughness=roughness,
                 metalness=metalness, anti_tiling=anti_tiling)
 
 def rocks(count, size, color, min_radius=None, max_radius=None):
     return dict(count=count, size=size, color=c(color), min_radius=min_radius, max_radius=max_radius)
 
 def ground(texture, size=40.0, shape="disc", relief=0.0, relief_scale=3.0, edge_fade=0.0, variation=0.0, rocks=None,
-           seed=1, flat_radius=None, horizon=False, reflection=0.0, reflection_blur=1.0, style=None, ao=0.0, self_shadow=0.0, fog=None, water=None, trail=None, glow=0.0):
-    return dict(style=style, fog=fog, water=water, trail=trail, glow=glow, ao=ao, self_shadow=self_shadow, shape=shape, size=size, relief=relief, relief_scale=relief_scale, edge_fade=edge_fade, variation=variation,
+           seed=1, flat_radius=None, horizon=False, reflection=0.0, reflection_blur=1.0, style=None, ao=0.0, self_shadow=0.0, fog=None, water=None, trail=None, glow=0.0, paint=(), roll=None):
+    return dict(**(dict(roll=roll) if roll else {}), paint=list(paint), style=style, fog=fog, water=water, trail=trail, glow=glow, ao=ao, self_shadow=self_shadow, shape=shape, size=size, relief=relief, relief_scale=relief_scale, edge_fade=edge_fade, variation=variation,
                 texture=texture, rocks=rocks, seed=seed, flat_radius=flat_radius, horizon=horizon,
                 reflection=reflection, reflection_blur=reflection_blur)
+
+def roll(height, length, seed=0, flat=None, pads=()):
+    """Soft hills that move with the spots (tessera_stage::RollSpec); `flat` = [x0, z0, x1, z1] stays level."""
+    return dict(height=height, length=length, seed=seed, flat=flat, **(dict(pads=[[round(v, 2) for v in p] for p in pads]) if pads else {}))
 
 def wall(id, side, texture, width=6.0, height=3.0, distance=1.3, cove=0.0):
     return dict(id=id, side=side, width=width, height=height, distance=distance, cove=cove, texture=texture)
@@ -76,7 +86,7 @@ def wall(id, side, texture, width=6.0, height=3.0, distance=1.3, cove=0.0):
 def platform(top, side, shape="disc", radius=3.0, height=0.12, reflection=0.9, reflection_blur=0.8):
     return dict(shape=shape, radius=radius, height=height, top=top, reflection=reflection, reflection_blur=reflection_blur, side=side)
 
-def param(id, label, min, max, default, targets, group=None, unit=None, options=(), show_when=None, tab="ground", advanced=False):
+def param(id, label, min, max, default, targets, group=None, unit=None, options=(), show_when=None, tab="ground", advanced=False, color=False):
     """A setting the scene offers (tessera_stage::ParamSpec): a slider that writes its targets, animatable as params/<id>.
     targets: paths ("walls/*/height", "ground/style/depth"...) or (path, scale, offset) tuples; target = offset + scale * value.
     show_when: (id of another param, [values]) : shown only while that param is one of these (e.g. ("relief_shape", [2])).
@@ -85,7 +95,7 @@ def param(id, label, min, max, default, targets, group=None, unit=None, options=
     Ids are `<block>_<name>` (relief_*, water_*, veg_*, fog_*, cascade_*, trail_*, cavern_*...): the same name in every scene."""
     ts = [dict(path=t, scale=1.0, offset=0.0) if isinstance(t, str) else dict(path=t[0], scale=t[1], offset=t[2] if len(t) > 2 else 0.0) for t in targets]
     return dict(id=id, label=label, group=group, min=min, max=max, unit=unit, default=default, value=None, targets=ts, options=list(options),
-                show_when=None if show_when is None else dict(param=show_when[0], any_of=[float(v) for v in show_when[1]]), tab=tab, advanced=advanced)
+                show_when=None if show_when is None else dict(param=show_when[0], any_of=[float(v) for v in show_when[1]]), tab=tab, advanced=advanced, **(dict(color=True) if color else {}))
 
 def common_params(sun=None):
     """The base every open scene with a sun offers, with the same ids: the sun's direction (sky tab; `sun` = (azimuth, elevation), it moves
@@ -217,8 +227,8 @@ def canyon(strata, floor_color, dust_color, **kw):
     return {"canyon": dict(strata=[c(x) for x in strata], floor_color=c(floor_color), dust_color=c(dust_color), **kw)}
 
 # --- solids --------------------------------------------------------------------------------------
-def solid(id, shape, position, size, color, roughness=0.8, metalness=0.0, emissive=0.0, aim_at=None, on_ground=True):
-    return dict(id=id, shape=shape, position=list(position), size=list(size), aim_at=aim_at, color=c(color),
+def solid(id, shape, position, size, color, roughness=0.8, metalness=0.0, emissive=0.0, aim_at=None, on_ground=True, material=None, reflection=0.0):
+    return dict(**(dict(reflection=reflection) if reflection else {}), material=material, id=id, shape=shape, position=list(position), size=list(size), aim_at=aim_at, color=c(color),
                 roughness=roughness, metalness=metalness, emissive=emissive, follow=None, on_ground=on_ground)
 
 def box(id, position, size, color, **kw):
@@ -238,21 +248,37 @@ def cone(id, position, size, color, **kw):
     return solid(id, "cone", position, size, color, **kw)
 
 def scatter(kind, count, colors, size, seed=1, min_radius=5.0, max_radius=16.0, size_var=0.3, width=0.36, snow=0.0,
-            snow_color="#f2f5fa", min_gap=1.2, id="", keep_off_trail=True, on_trail=False, on_water=False, stretch=1.0, flat=1.0, heading=0.0, heading_var=1.0, tilt=0.0, tint="#ffffff"):
+            snow_color="#f2f5fa", min_gap=1.2, id="", keep_off_trail=True, on_trail=False, on_water=False, stretch=1.0, flat=1.0, heading=0.0, heading_var=1.0, tilt=0.0, tint="#ffffff", points=()):
     """Props modelled as real geometry: "conifer", "boulder", "palm", "tree" (broadleaf), "bush", "pebble" (a small light stone: thousands are fine; with on_trail=True it is gravel on the path). size in model radii (height).
     `id` names the group so that its density and ring can be set from the panel and animated (scatter/<id>/count|min_radius|max_radius|size);
     `stretch`/`flat`/`heading`/`heading_var`/`tilt` shape and orient boulders (long and low, aligned, leaning: drifts, slabs of ice; animatable as scatter/<id>/stretch|flat|heading|heading_var|tilt).
     `tint`: a colour that multiplies `colors` (so `colors` are shades and `tint` the group's colour, one picker: see `param_color` and `split_tint`).
     `keep_off_trail`: the vegetation does not grow on the ground's trail. `on_water`: floats on the ground's water (icebergs: white boulders), only where the sea is deep; nothing without water."""
-    return dict(id=id, keep_off_trail=keep_off_trail, on_trail=on_trail, on_water=on_water, kind=kind, count=count, seed=seed, min_radius=min_radius, max_radius=max_radius, size=size, size_var=size_var,
+    return dict(**(dict(points=[[round(x, 2), round(z, 2)] for x, z in points]) if points else {}), id=id, keep_off_trail=keep_off_trail, on_trail=on_trail, on_water=on_water, kind=kind, count=count, seed=seed, min_radius=min_radius, max_radius=max_radius, size=size, size_var=size_var,
                 width=width, colors=[c(x) for x in colors], snow=snow, snow_color=c(snow_color), min_gap=min_gap, stretch=stretch, flat=flat, heading=heading, heading_var=heading_var, tilt=tilt, tint=c(tint))
 
 # --- scene ---------------------------------------------------------------------------------------
+def rail_fence(id, points, high=0.8, joined=None, post=0.2, color="#b9bec2", post_color="#55595e"):
+    """A paddock or meadow fence: posts at `points` and two bars from post to post (`joined[k]`: whether k and k + 1 are linked)."""
+    linked = joined or [True] * (len(points) - 1)
+    out = [cylinder(f"{id}-post-{k}", [q[0], high / 2, q[1]], [post, high, post], post_color, metalness=0.6)
+           for k, q in enumerate(points) if (k < len(linked) and linked[k]) or (k > 0 and linked[k - 1])]
+    for k, on in enumerate(linked):
+        if on:
+            a, b = points[k], points[k + 1]
+            for share in (0.55, 0.9):
+                y = high * share
+                out.append(box(f"{id}-bar-{len(out)}", [(a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2], [post * 1.15, math.dist(a, b), 0.09], color,
+                               roughness=0.35, metalness=0.7, aim_at=[b[0], y, b[1]]))
+    return out
+
+
 def scene(lighting, sky, ground=None, walls=(), platform=None, solids=(), exposure=1.0, smooth_normals=True,
-          environment_intensity=0.6, scatter=(), params=(), waterfalls=(), cavern=None):
+          environment_intensity=0.6, scatter=(), params=(), waterfalls=(), cavern=None, spots=()):
     return dict(exposure=exposure, lighting=list(lighting), sky=sky, ground=ground, walls=list(walls), platform=platform,
                 solids=list(solids), smooth_normals=smooth_normals, environment_intensity=environment_intensity,
-                scatter=list(scatter), params=list(params), waterfalls=list(waterfalls), cavern=cavern)
+                scatter=list(scatter), params=list(params), waterfalls=list(waterfalls), cavern=cavern,
+                **(dict(spots=list(spots), spot=0.0) if spots else {}))
 
 def write(theme, state):
     out = ROOT / theme / "scene.json"
@@ -273,3 +299,46 @@ def ring_positions(r, count, inner, outer, min_gap=0.0, tries=40):
         if all(math.dist(p, q) >= min_gap for q in pts):
             pts.append(p)
     return pts
+
+# --- paint ---------------------------------------------------------------------------------------
+# Flat markings on the ground (tessera_stage::PaintSpec), in model radii. Angles in degrees: 0 toward +Z, 90 toward +X.
+def paint(id, shape, color="#dddddd", wear=0.0, roughness=0.6, layer=0, material=None):
+    return dict(id=id, shape=shape, color=c(color), roughness=roughness, wear=wear, layer=layer, visible=True, material=material)
+
+def p_rect(at, size, angle=0.0):
+    return {"rect": dict(at=list(at), size=list(size), angle=angle)}
+
+def p_line(points, width, dash=None):
+    return {"line": dict(points=[list(p) for p in points], width=width, dash=None if dash is None else list(dash))}
+
+def p_arrow(at, angle, length, width, head):
+    return {"arrow": dict(at=list(at), angle=angle, length=length, width=width, head=list(head))}
+
+def p_chevron(at, angle, width, depth, thickness):
+    return {"chevron": dict(at=list(at), angle=angle, width=width, depth=depth, thickness=thickness)}
+
+def p_zebra(at, size, stripe, gap, angle=0.0, slant=0.0):
+    return {"zebra": dict(at=list(at), size=list(size), angle=angle, stripe=stripe, gap=gap, slant=slant)}
+
+def p_bays(at, angle, count, width, depth, line, back_line=False):
+    return {"bays": dict(at=list(at), angle=angle, count=count, width=width, depth=depth, line=line, back_line=back_line)}
+
+def spot_at(id, x, z, angle=0.0, path=(), along=0.0, open=False, height=0.0):
+    """A place where the model can stand (tessera_stage::SpotSpec); a choice of `params` writes `stage/spot` to pick one."""
+    return dict(**(dict(path=[[round(v, 2) for v in p] for p in path]) if path else {}), id=id, at=[round(x, 3), round(z, 3)], angle=round(angle, 2),
+                **(dict(along=along) if along else {}), **(dict(open=True) if open else {}), **(dict(height=height) if height else {}))
+
+def paint_chevron(id, x, z, half_width, depth, thickness, color, y=0.008, strips=10, roughness=0.55):
+    """A floor chevron made of thin parallel strips, so that its point and ends stay clean. The tip is at (x, z) and points
+    toward -Z; the arms go back by `depth` over `half_width`; `thickness` is measured along Z."""
+    out = []
+    step = thickness / strips
+    slope = depth / half_width
+    width = step / math.hypot(1.0, slope) * 1.08          # across the strip, with a hair of overlap
+    for side, sx in (("l", -1), ("r", 1)):
+        for i in range(strips):
+            z0 = z + (i + 0.5) * step
+            a, b = [x, y, round(z0, 4)], [round(x + sx * half_width, 4), y, round(z0 + depth, 4)]
+            mid = [round((p + q) / 2, 4) for p, q in zip(a, b)]
+            out.append(box(f"{id}-{side}{i}", mid, [round(width, 4), round(math.dist(a, b), 4), 0.006], color, roughness=roughness, aim_at=b))
+    return out

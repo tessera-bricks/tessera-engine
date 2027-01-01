@@ -43,6 +43,8 @@ struct ItemMeta {
     vertices: usize,
     indices: usize,
     paint: Option<PaintMeta>,
+    wear: Option<[f32; 2]>,
+    coating: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -78,6 +80,11 @@ pub fn encode_plan(plan: &GroundPlan) -> Vec<u8> {
             PlanItem::Surface(p) => p.paint.as_ref(),
             PlanItem::Wall { .. } => None,
         };
+        let wear = match item {
+            PlanItem::Surface(p) => p.wear,
+            PlanItem::Wall { .. } => None,
+        };
+        let coating = matches!(item, PlanItem::Surface(p) if p.coating);
         put(&mut blob, &mesh.positions);
         put(&mut blob, &mesh.normals);
         put(&mut blob, &mesh.tints);
@@ -88,7 +95,7 @@ pub fn encode_plan(plan: &GroundPlan) -> Vec<u8> {
             put(&mut blob, &p.pixels);
         }
         let paint = paint.map(|(p, earth)| PaintMeta { origin: p.origin, size: p.size, width: p.width, height: p.height, earth: *earth });
-        items.push(ItemMeta { wall, tex, fade, mirror, emissive, in_mirror, solid, vertices: mesh.positions.len(), indices: mesh.indices.len(), paint });
+        items.push(ItemMeta { wall, tex, fade, mirror, emissive, in_mirror, solid, vertices: mesh.positions.len(), indices: mesh.indices.len(), paint, wear, coating });
     }
     if let Some(rocks) = &plan.rocks {
         put(&mut blob, rocks);
@@ -131,7 +138,7 @@ pub fn decode_plan(bytes: &[u8]) -> Result<GroundPlan, String> {
         };
         items.push(match m.wall {
             Some(index) => PlanItem::Wall { index, mesh },
-            None => PlanItem::Surface(PlannedSurface { mesh, tex: m.tex, fade: m.fade, mirror: m.mirror, emissive: m.emissive, in_mirror: m.in_mirror, solid: m.solid, paint }),
+            None => PlanItem::Surface(PlannedSurface { mesh, tex: m.tex, fade: m.fade, mirror: m.mirror, emissive: m.emissive, in_mirror: m.in_mirror, solid: m.solid, wear: m.wear, coating: m.coating, paint }),
         });
     }
     let rocks = if meta.rocks > 0 { Some(read(take(meta.rocks, 64)?)) } else { None };

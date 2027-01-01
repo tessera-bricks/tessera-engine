@@ -14,7 +14,7 @@ mod expr;
 mod props;
 
 pub use expr::{floatify, parse_cached, Expr};
-pub use props::{orbit_of, AssemblyState, Extras, ModelState, PropKind, SceneProps, ViewPose, set_stage_param};
+pub use props::{orbit_of, AssemblyState, Extras, ModelState, PropKind, SceneProps, ViewPose, set_stage_param, shuffle_stage_colors, align_stage_ring};
 use serde::{Deserialize, Serialize};
 
 /// How a value travels *into* a keyframe from the one before it.

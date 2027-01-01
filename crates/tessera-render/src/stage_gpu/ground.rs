@@ -1,6 +1,7 @@
 //! The meshes of a setting: ground, walls, platform, objects, stones.
 
 use super::*;
+use tessera_stage::MaterialSpec;
 
 impl StageShared {
     /// A solid's unit mesh put in place by `m`, as a surface mesh (normals by the inverse transpose).
@@ -44,9 +45,13 @@ impl StageShared {
             None => levelled,
         };
         // The sea floor lies `seabed` radii under the model's base, except in the dry zone round the model (which keeps its level).
-        match g.water.filter(|w| w.seabed > 0.0) {
+        let sunk: Box<dyn Fn(f64, f64) -> f64 + '_> = match g.water.filter(|w| w.seabed > 0.0) {
             Some(w) => Box::new(move |x, z| levelled(x, z) - w.seabed * tessera_stage::terrain::seabed_mask(x.hypot(z), w.hole)),
             None => levelled,
+        };
+        match &g.roll {
+            Some(roll) => Box::new(move |x, z| sunk(x, z) + roll.at_model(x, z)),
+            None => sunk,
         }
     }
 
@@ -69,18 +74,24 @@ impl StageShared {
             .collect::<Vec<_>>()
             .into();
         self.collider_top = self.collider.iter().flat_map(|(p, _)| p.iter().map(|v| v[1])).fold(f32::MIN, f32::max);
+        self.material_unit = (1.0 / plan.radius.max(1e-3)) as f32;
         let mut surfaces = Vec::new();
         for item in &plan.items {
             match item {
                 PlanItem::Surface(p) => {
+                    self.coating = p.coating;
                     let mut surface = match &p.paint {
                         Some((paint, earth)) => self.painted_surface(device, queue, &p.mesh, &p.tex, p.fade, p.mirror, p.emissive, paint, earth),
-                        None => self.surface(device, queue, &p.mesh, &p.tex, p.fade, p.mirror, p.emissive),
+                        None => match p.wear {
+                            Some(wear) => self.worn_surface(device, queue, &p.mesh, &p.tex, p.fade, p.mirror, p.emissive, wear),
+                            None => self.surface(device, queue, &p.mesh, &p.tex, p.fade, p.mirror, p.emissive),
+                        },
                     };
                     surface.in_mirror = p.in_mirror;
                     surfaces.push(surface);
                 }
                 PlanItem::Wall { index, mesh } => {
+                    self.coating = false;
                     let mut mesh = mesh.clone();
                     surfaces.push(self.wall_surface(device, queue, &state.walls[*index], &mut mesh, plan.radius));
                 }
@@ -112,6 +123,10 @@ pub struct PlannedSurface {
     pub solid: bool,
     /// The trail painted over this surface (the ground), with the material of its earth.
     pub paint: Option<(tessera_stage::TrailPaint, TextureSpec)>,
+    /// A painted marking that is worn: how much (0-1) and the size of its patches in world units.
+    pub wear: Option<[f32; 2]>,
+    /// A marking over the ground: it takes the ground's puddles and stains, not its grain.
+    pub coating: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -134,7 +149,7 @@ pub struct GroundPlan {
 }
 
 fn surface_item(mesh: TerrainMesh, tex: TextureSpec, fade: f32, mirror: (f64, f64), emissive: f64, in_mirror: bool) -> PlanItem {
-    PlanItem::Surface(PlannedSurface { mesh, tex, fade, mirror, emissive, in_mirror, solid: false, paint: None })
+    PlanItem::Surface(PlannedSurface { mesh, tex, fade, mirror, emissive, in_mirror, solid: false, paint: None, wear: None, coating: false })
 }
 
 /// Plans the ground of `state` round a model (`model`: its corners); `draft` is the light version used while a setting is dragged.
@@ -153,7 +168,8 @@ pub fn plan_ground(state: &StageState, ctx: &ModelContext, model: &[[f32; 3]], d
         let mut rock_color = 0x7a6a58;
         if let Some(g) = &state.ground {
             let params = TerrainParams { relief: g.relief, scale: g.relief_scale, seed: g.seed, flat: g.flat_radius, variation: g.variation };
-            let flat = g.relief <= 0.0 && g.variation <= 0.0;
+            let rolls = g.roll.is_some();
+            let flat = g.relief <= 0.0 && g.variation <= 0.0 && !rolls;
             // The sun that shades the relief: the first directional light, the shadow-casting one first.
             let sun = state
                 .lighting
@@ -173,11 +189,13 @@ pub fn plan_ground(state: &StageState, ctx: &ModelContext, model: &[[f32; 3]], d
             let levelled = g.trail.as_ref().is_some_and(|t| t.enabled && t.level > 0.0);
             // the preserved zone, wider than the spacing of the ground's vertices (see the meshes below)
             let (fine, coarse) = if draft { (96, 64) } else { (360, 128) };
+            // hills need the fine grid: paint lies on their exact height, a coarse mesh would cut through it
+            let coarse = if rolls { fine } else { coarse };
             let segments = if canyon.is_some() { fine as f64 } else { coarse as f64 };
             let zone = asked.then(|| tessera_stage::Footprint::new(model, ctx, 2.0 * g.size / segments)).flatten();
             let ground_h = StageShared::ground_height_fn(g, zone);
             // the mesh follows `ground_h` when something reshapes the relief (the stones only move for a trail)
-            let shaped = levelled || zone.is_some();
+            let shaped = levelled || zone.is_some() || rolls;
             // A sea floor sunk below the model: the mesh is built from the sunk height.
             let sunk = g.water.filter(|w| w.seabed > 0.0);
             let mesh = match (flat, g.shape) {
@@ -199,11 +217,28 @@ pub fn plan_ground(state: &StageState, ctx: &ModelContext, model: &[[f32; 3]], d
             };
             // The trail: trodden earth painted on the ground, through the model's centre.
             let paint = g.trail.as_ref().and_then(|t| {
-                let earth = TextureSpec { procedural: Some(tessera_stage::texture::Procedural::Dirt), color: t.color, tile_size: 260.0, bump: 1.2, roughness: 0.97, metalness: 0.0, anti_tiling: true };
+                let earth = TextureSpec { procedural: Some(tessera_stage::texture::Procedural::Dirt), color: t.color, tile_size: 260.0, bump: 1.2, roughness: 0.97, metalness: 0.0, anti_tiling: true, material: None };
                 tessera_stage::trail_paint(t, ctx, if draft { 512 } else { 2048 }).map(|p| (p, earth))
             });
             let in_mirror = g.reflection <= 0.0 && state.platform.is_none();
-            surfaces.push(PlanItem::Surface(PlannedSurface { mesh, tex: g.texture, fade, mirror: (g.reflection, g.reflection_blur), emissive: g.glow, in_mirror, solid: false, paint }));
+            surfaces.push(PlanItem::Surface(PlannedSurface { mesh, tex: g.texture, fade, mirror: (g.reflection, g.reflection_blur), emissive: g.glow, in_mirror, solid: false, paint, wear: None, coating: false }));
+            // Painted markings, one mesh a colour, lying on the ground and mirroring like it. Not part of the camera's collider.
+            if !g.paint.is_empty() {
+                let ground = StageShared::ground_height_fn(g, zone);
+                // on hills the mesh cuts a little above the exact height between two of its points: the paint clears it
+                let clear = if g.roll.is_some() { 0.008 } else { 0.0 };
+                let height = move |x: f64, z: f64| ground(x, z) + clear;
+                let level = g.relief <= 0.0 && canyon.is_none() && !levelled && g.roll.is_none();
+                for batch in tessera_stage::paint_batches(&g.paint, ctx, &height, level) {
+                    // the same puddles and stains as the ground under it, without its grain
+                    // its own material (a road on grass), or the same puddles and stains as the ground under it without its grain
+                    let own = batch.material.is_some();
+                    let material = batch.material.or_else(|| g.texture.material.map(|m| MaterialSpec { joints: 0.0, cracks: 0.0, wear: 0.0, ..m }));
+                    let tex = TextureSpec { color: batch.color, roughness: batch.roughness, material, ..TextureSpec::default() };
+                    let wear = (batch.wear > 0.0).then(|| [batch.wear as f32, (ctx.radius * 0.12) as f32]);
+                    surfaces.push(PlanItem::Surface(PlannedSurface { mesh: batch.mesh, tex, fade: 2.0, mirror: (g.reflection, g.reflection_blur), emissive: g.glow, in_mirror, solid: true, paint: None, wear, coating: !own }));
+                }
+            }
             // Water: a glossy plane that the relief pierces, so it shows in the hollows only.
             if let Some(w) = g.water {
                 let mesh = TerrainMesh::water_waves(g.size, ctx, &w, if draft { 96 } else if w.wave_height > 0.0 || w.shore_foam > 0.0 { 360 } else { 224 }, g.seed, &*ground_h);
@@ -282,7 +317,12 @@ pub fn plan_ground(state: &StageState, ctx: &ModelContext, model: &[[f32; 3]], d
                 };
                 if !mesh.indices.is_empty() {
                     let texture = TextureSpec { color: 0xffffff, roughness: 0.92, ..TextureSpec::default() };
-                    surfaces.push(surface_item(mesh, texture, 2.0, (0.0, 0.0), 0.0, true));
+                    // objects, like the solids: a camera passing under a tree's crown is not to be lifted onto it (and left there)
+                    let mut item = surface_item(mesh, texture, 2.0, (0.0, 0.0), 0.0, true);
+                    if let PlanItem::Surface(p) = &mut item {
+                        p.solid = true;
+                    }
+                    surfaces.push(item);
                 }
             }
         }
@@ -305,12 +345,33 @@ pub fn plan_ground(state: &StageState, ctx: &ModelContext, model: &[[f32; 3]], d
             let side = TerrainMesh::platform_side(p.shape, p.radius * ctx_model.radius, height, ctx_model, 96);
             surfaces.push(surface_item(side, p.side, 2.0, (0.0, 0.0), 0.0, true));
         }
-        // The other solids, placed in the world now (a lamp follows its light: rebuilt when it moves).
+        // The other solids, placed in the world now (a lamp follows its light: rebuilt when it moves). Those that look
+        // alike are one mesh: a setting of thousands of blocks is a few dozen draws.
+        type Look = (u32, u64, u64, u64, Option<[u64; 10]>, u64);
+        let mut looks: std::collections::HashMap<Look, usize> = std::collections::HashMap::new();
         for s in state.solids.iter().filter(|s| s.visible) {
             let Some(m) = tessera_stage::solids::solid_matrix(s, &state.lighting, ctx_model) else { continue };
-            let mesh = StageShared::bake_solid(s.shape, glam::Mat4::from_cols_array(&m));
-            let tex = TextureSpec { color: s.color, roughness: s.roughness, metalness: s.metalness, tile_size: 1.0, ..TextureSpec::default() };
-            surfaces.push(PlanItem::Surface(PlannedSurface { mesh, tex, fade: 2.0, mirror: (0.0, 0.0), emissive: s.emissive, in_mirror: true, solid: true, paint: None }));
+            let mut mesh = StageShared::bake_solid(s.shape, glam::Mat4::from_cols_array(&m));
+            let material = s.material.map(|m| [m.kind as u64, m.wear.to_bits(), m.wet.to_bits(), m.joints.to_bits(), m.cracks.to_bits(), m.stains.to_bits(), m.diamond.to_bits(), m.angle.to_bits(), m.contrast.to_bits(), m.wave.to_bits()]);
+            // a top the model stands on, above the floor of a raised spot, mirrors it
+            let floor = (ctx.ground_y + state.raised * ctx.radius) as f32;
+            let top = mesh.positions.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+            let mirrors = s.reflection > 0.0 && state.raised > 0.0 && (top - floor).abs() < (ctx.radius * 0.02) as f32;
+            let reflection = if mirrors { s.reflection } else { 0.0 };
+            let look = (s.color, s.roughness.to_bits(), s.metalness.to_bits(), s.emissive.to_bits(), material, reflection.to_bits());
+            if let Some(PlanItem::Surface(same)) = looks.get(&look).map(|&i| &mut surfaces[i]) {
+                let first = same.mesh.positions.len() as u32;
+                same.mesh.positions.append(&mut mesh.positions);
+                same.mesh.normals.append(&mut mesh.normals);
+                same.mesh.tints.append(&mut mesh.tints);
+                same.mesh.local.append(&mut mesh.local);
+                same.mesh.uv.append(&mut mesh.uv);
+                same.mesh.indices.extend(mesh.indices.iter().map(|i| i + first));
+                continue;
+            }
+            looks.insert(look, surfaces.len());
+            let tex = TextureSpec { color: s.color, roughness: s.roughness, metalness: s.metalness, tile_size: 1.0, material: s.material, ..TextureSpec::default() };
+            surfaces.push(PlanItem::Surface(PlannedSurface { mesh, tex, fade: 2.0, mirror: (reflection, 0.8), emissive: s.emissive, in_mirror: !mirrors, solid: true, paint: None, wear: None, coating: false }));
         }
         GroundPlan { items: surfaces, rocks, rock_color, radius: ctx.radius }
     }

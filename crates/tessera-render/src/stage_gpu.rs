@@ -55,6 +55,21 @@ pub(crate) struct StageUniforms {
     pub counts: [f32; 4],
     pub light_vp: [f32; 16],
     pub lights: [GpuLight; MAX_LIGHTS],
+    /// An aerial sky. `aerial`: on, cloud height and depth (radians), cirrus; `aerial2`: cloud drift (radians), number of
+    /// suns; then the second and third suns, direction with the disc radius, and colour.
+    pub aerial: [f32; 4],
+    pub aerial2: [f32; 4],
+    pub sun2: [f32; 4],
+    pub sun2_color: [f32; 4],
+    pub sun3: [f32; 4],
+    pub sun3_color: [f32; 4],
+    /// The neighbour planets, the first in front: direction and angular radius; kind, swirl, rotation (radians), haze;
+    /// three colours, the first one's alpha holding the seed.
+    pub planets: [[[f32; 4]; 10]; 3],
+    /// Space (`aerial.x` = 2): stars (count, brightness, colours, band); nebula (strength, cover, scale, seed) and its
+    /// three colours; then the galaxy, the pulsar and the black hole: direction and radius; tilt, roll, turn, glow;
+    /// first colour (w: twist); second colour (w: detail). A hidden object has no radius.
+    pub space: [[f32; 4]; 18],
 }
 
 /// A surface's material, as `Surface` in `stage.wgsl`.
@@ -69,6 +84,10 @@ pub(crate) struct SurfaceUniforms {
     pub paint_rect: [f32; 4],
     pub paint_color: [f32; 4],
     pub paint_params: [f32; 4],
+    /// The material: x: 0 none, 1 concrete, 2 asphalt, 3 a coating over one; y: model radii per world unit; z: wear; w: wet.
+    pub material: [f32; 4],
+    /// x: slab side (radii, 0 none); y: cracks; z: stains. A chequer pattern: x cell side; y angle (radians); z contrast (and in `material`, z wave; w diamond).
+    pub material_more: [f32; 4],
 }
 
 /// The textures of a surface's painted trail: the picture seen from above, and the maps of its earth.
@@ -119,20 +138,30 @@ impl StageUniforms {
         };
         let mut n = 0;
         let caster = if shadows { shadow_caster(state) } else { None };
+        let bodies = match state.sky {
+            SkySpec::Clouds(c) => c.aerial,
+            _ => None,
+        };
+        // space over a ground: little light is left from all round, the suns keep theirs
+        let night = bodies.is_some_and(|a| a.grounded > 0.5 && a.backdrop > 0.5 && a.night > 0.5) && state.ground.is_some();
+        let dim = if night { 0.3 } else { 1.0 };
         for (orig, l) in state.lighting.iter().enumerate().filter(|(_, l)| l.enabled) {
             if n == MAX_LIGHTS {
                 break;
+            }
+            if bodies.is_some_and(|a| a.is_hidden(&l.id)) {
+                continue;
             }
             let mut g = <GpuLight as bytemuck::Zeroable>::zeroed();
             match l.kind {
                 LightKind::Ambient => {
                     g.pos_type[3] = 0.0;
-                    g.color = v4(linear(l.color, l.intensity), 0.0);
+                    g.color = v4(linear(l.color, l.intensity * dim), 0.0);
                 }
                 LightKind::Hemisphere { ground_color } => {
                     g.pos_type[3] = 1.0;
-                    g.color = v4(linear(l.color, l.intensity), 0.0);
-                    let c = linear(ground_color, l.intensity);
+                    g.color = v4(linear(l.color, l.intensity * dim), 0.0);
+                    let c = linear(ground_color, l.intensity * dim);
                     g.extra = [0.0, c[0], c[1], c[2]];
                 }
                 LightKind::Directional { azimuth, elevation } => {
@@ -146,6 +175,13 @@ impl StageUniforms {
                         u.sun_dir = [d[0] as f32, d[1] as f32, d[2] as f32, 0.0];
                     }
                     g.color = v4(linear(l.color, l.intensity), if casts { 1.0 } else { 0.0 });
+                    // seen from high up, a low sun gives a warm light
+                    if matches!(state.sky, SkySpec::Clouds(c) if c.aerial.is_some_and(|a| a.grounded < 0.5 && a.backdrop < 0.5)) {
+                        let w = warmth(elevation);
+                        for (v, tint) in g.color.iter_mut().zip([1.0, 0.72, 0.48]) {
+                            *v *= 1.0 + (tint - 1.0) * w;
+                        }
+                    }
                 }
                 LightKind::Point { position } => {
                     let p = world(position, l.space, ctx);
@@ -203,6 +239,68 @@ impl StageUniforms {
                 c
             }
         };
+        let mut clouds = clouds;
+        if let Some(a) = clouds.aerial {
+            // no air in space: a low sun keeps its colour
+            // nor is the painted sky of a setting touched by what is added to it
+            let air = f64::from(u8::from(a.backdrop < 0.5 && a.grounded < 0.5)) as f32;
+            let w = warmth(clouds.sun_elevation) * air;
+            clouds.zenith = blend(clouds.zenith, blend(clouds.zenith, 0x1d1c4a, 0.7), w);
+            clouds.horizon = blend(clouds.horizon, 0xf29a5c, w * 0.85);
+            clouds.sun_color = blend(clouds.sun_color, 0xff8a3c, w * 0.8);
+            let sun = |s: tessera_stage::ExtraSun| {
+                let d = direction_from_angles(s.azimuth, s.elevation);
+                let radius = (tessera_stage::sky::SUN_DISC_RADIUS * s.size) as f32;
+                ([d[0] as f32, d[1] as f32, d[2] as f32, radius], v4(linear(blend(s.color, 0xff7a30, warmth(s.elevation) * air * 0.6), 1.0), 0.0))
+            };
+            u.aerial = [if a.backdrop > 0.5 { 2.0 } else if a.grounded > 0.5 { 3.0 } else { 1.0 }, a.cloud_height.to_radians() as f32, a.cloud_depth.max(1.0).to_radians() as f32, a.cirrus.clamp(0.0, 1.0) as f32];
+            // w: over a ground in space, lit as the setting was (its painted sky still gives the light from all round)
+            let day = a.grounded > 0.5 && a.night < 0.5;
+            u.aerial2 = [a.drift.to_radians() as f32, a.suns as f32, a.grounded as f32, f32::from(u8::from(day))];
+            (u.sun2, u.sun2_color) = sun(a.sun2);
+            (u.sun3, u.sun3_color) = sun(a.sun3);
+            if a.is_hidden("sun2") {
+                (u.sun2[3], u.sun2_color) = (0.0, [0.0; 4]);
+            }
+            if a.is_hidden("sun3") {
+                (u.sun3[3], u.sun3_color) = (0.0, [0.0; 4]);
+            }
+            if let Some(s) = a.space {
+                u.space[0] = [s.stars.clamp(0.0, 1.0) as f32, s.star_brightness.max(0.0) as f32, s.star_colors.clamp(0.0, 1.0) as f32, s.band.clamp(0.0, 1.0) as f32];
+                u.space[1] = [s.nebula.clamp(0.0, 1.0) as f32, s.nebula_cover.clamp(0.0, 1.0) as f32, s.nebula_scale.max(0.05) as f32, s.nebula_seed as f32];
+                for (k, color) in [s.nebula_color_a, s.nebula_color_b, s.nebula_color_c].into_iter().enumerate() {
+                    u.space[2 + k] = v4(linear(color, 1.0), 0.0);
+                }
+                for (k, o) in [s.galaxy, s.pulsar, s.black_hole].into_iter().enumerate() {
+                    let d = direction_from_angles(o.azimuth, o.elevation);
+                    let size = if o.shown > 0.5 && !a.is_hidden(["galaxy", "pulsar", "black_hole"][k]) { o.size.clamp(0.0, 60.0) } else { 0.0 };
+                    let at = 5 + k * 4;
+                    u.space[at] = [d[0] as f32, d[1] as f32, d[2] as f32, size.to_radians() as f32];
+                    u.space[at + 1] = [o.tilt.to_radians() as f32, o.roll.to_radians() as f32, o.turn.to_radians() as f32, o.glow.max(0.0) as f32];
+                    u.space[at + 2] = v4(linear(o.color_a, 1.0), o.twist as f32);
+                    u.space[at + 3] = v4(linear(o.color_b, 1.0), o.detail as f32);
+                }
+                u.space[17] = [s.pulsar.axis.to_radians() as f32, s.pulsar.guide as f32, 0.0, 0.0];
+            }
+            for (n, (slot, p)) in u.planets.iter_mut().zip(a.planets).enumerate() {
+                let d = direction_from_angles(p.azimuth, p.elevation);
+                let shown = (n as f64) < a.planet_count.round() && !a.is_hidden(["planet1", "planet2", "planet3"][n]);
+                let size = if shown { p.size.clamp(0.0, 70.0) } else { 0.0 };
+                let [first, second, third] = p.colors().map(|c| v4(linear(c, 1.0), 0.0));
+                *slot = [
+                    [d[0] as f32, d[1] as f32, d[2] as f32, size.to_radians() as f32],
+                    [p.kind() as u32 as f32, p.swirl as f32, p.rotation.to_radians() as f32, p.haze.clamp(0.0, 1.0) as f32],
+                    [first[0], first[1], first[2], p.seed as f32],
+                    [second[0], second[1], second[2], p.lights.clamp(0.0, 1.0) as f32],
+                    [third[0], third[1], third[2], p.cover.clamp(0.0, 1.0) as f32],
+                    [p.ring.round().clamp(0.0, 2.0) as f32, p.ring_size.clamp(1.1, 4.0) as f32, p.ring_width.clamp(0.01, 2.0) as f32, p.ring_thickness.clamp(0.0, 0.4) as f32],
+                    [p.ring_tilt.to_radians() as f32, p.ring_roll.to_radians() as f32, p.axis_tilt.to_radians() as f32, p.axis_roll.to_radians() as f32],
+                    [p.crater_amount.clamp(0.0, 1.0) as f32, p.crater_shape.clamp(0.0, 1.0) as f32, p.crater_spread.clamp(0.0, 1.0) as f32, p.facets.round().clamp(0.0, 4.0) as f32],
+                    [p.explode.clamp(0.0, 1.0) as f32, p.pieces.round().clamp(4.0, 24.0) as f32, p.axis_guide.round().clamp(0.0, 1.0) as f32, p.ring_style.round().clamp(0.0, 4.0) as f32],
+                    [p.shards.round().clamp(0.0, 32.0) as f32, p.shard_length.clamp(0.0, 1.0) as f32, p.asteroid.clamp(0.0, 1.0) as f32, 0.0],
+                ];
+            }
+        }
         u.sky_zenith = v4(linear(clouds.zenith, 1.0), clouds.coverage as f32);
         u.sky_horizon = v4(linear(clouds.horizon, 1.0), clouds.cloud_scale as f32);
         u.sky_sun = v4(linear(clouds.sun_color, 1.0), clouds.haze as f32);
@@ -233,6 +331,10 @@ impl StageUniforms {
             let from_edge = g.fog.map_or(true, |f| f.from_edge);
             u.fog_range = [near as f32, far as f32, fog.density.clamp(0.0, 1.0) as f32, if from_edge { 1.0 } else { 0.0 }];
             u.fog_center = [ctx.center[0] as f32, ctx.center[2] as f32, 0.0, if matches!(g.shape, tessera_stage::GroundShape::Square) { 1.0 } else { 0.0 }];
+        }
+        if night {
+            let dark = v4(linear(0x07080f, 1.0), 0.0);
+            (u.fog[0], u.fog[1], u.fog[2]) = (dark[0], dark[1], dark[2]);
         }
         // the alpha carries how much the stones' shades differ (the shader reads it)
         u.rock_color = v4(linear(rock_color, 1.0), state.ground.as_ref().and_then(|g| g.rocks).and_then(|r| r.color_variation).unwrap_or(0.0).clamp(0.0, 1.0) as f32);
@@ -290,6 +392,25 @@ pub struct ShadowMap {
 /// Size of the shadow map, in texels a side.
 pub(crate) const SHADOW_SIZE: u32 = 2048;
 
+/// How warm the light of an aerial sky's sun is: 0 high up, 1 at the horizon.
+fn warmth(elevation: f64) -> f32 {
+    let t = ((elevation - 3.0) / 29.0).clamp(0.0, 1.0) as f32;
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
+/// The colour a fraction `t` of the way from `a` to `b` (`0xRRGGBB`).
+fn blend(a: u32, b: u32, t: f32) -> u32 {
+    [16, 8, 0].iter().fold(0, |out, &s| {
+        let (x, y) = (((a >> s) & 0xff) as f32, ((b >> s) & 0xff) as f32);
+        out | (((x + (y - x) * t).round() as u32) << s)
+    })
+}
+
+/// Is there nothing but the model: no surface a shadow could fall on?
+fn nothing_but_the_model(state: &StageState) -> bool {
+    state.ground.is_none() && state.platform.is_none() && state.walls.is_empty() && state.solids.is_empty() && state.cavern.is_none()
+}
+
 pub(crate) fn create_shadow_map(device: &wgpu::Device) -> ShadowMap {
     let tex = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("sun shadow"),
@@ -322,7 +443,12 @@ pub(crate) fn sun_view_proj(state: &StageState, model: &ModelContext) -> Option<
         LightKind::Directional { azimuth: az, elevation: el } => {
             // around the model, and as far as a bigger setting reaches (what stands in it casts too)
             let radius = model.radius.max(ctx.radius);
-            let fit = directional_shadow_fit(radius, az, el);
+            let mut fit = directional_shadow_fit(radius, az, el);
+            if nothing_but_the_model(state) {
+                // no ground to carry a long shadow: the map is framed on the model alone, which makes it sharper
+                let half = radius * 1.1;
+                fit = tessera_stage::lights::ShadowFit { shift: [0.0; 3], distance: radius * 2.0, half, near: (radius * 0.5).max(1.0), far: radius * 3.5, length: 0.0 };
+            }
             let dir = direction_from_angles(az, el);
             let target = Vec3::new((model.center[0] + fit.shift[0]) as f32, (model.center[1] + fit.shift[1]) as f32, (model.center[2] + fit.shift[2]) as f32);
             let eye = target + Vec3::new(dir[0] as f32, dir[1] as f32, dir[2] as f32) * fit.distance as f32;
@@ -372,6 +498,10 @@ pub(crate) struct StageShared {
     textures: HashMap<(Option<Procedural>, u32), Arc<(wgpu::TextureView, wgpu::TextureView)>>,
     /// The picture files the backdrops name (`WallImage::file`), as given, and each one decoded once (`None`: not a picture).
     pub(crate) pictures: HashMap<String, Arc<Vec<u8>>>,
+    /// For the materials of the surfaces being put on the GPU: model radii per world unit.
+    material_unit: f32,
+    /// The surface being put on the GPU is a marking over the ground.
+    coating: bool,
     /// The next ground is built light (see `Renderer::set_stage_draft`).
     pub(crate) draft: bool,
     decoded: HashMap<String, (Arc<Vec<u8>>, Option<Arc<tessera_stage::wall_image::Rgba>>)>,
@@ -467,7 +597,7 @@ impl StageShared {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
-        StageShared { collider: Arc::new(Vec::new()), collider_top: 0.0, stage_bgl, surface_bgl, sampler, shadow_sampler, dummy_shadow: dummy.create_view(&Default::default()), dummy_reflection: black, reflection_sampler, env: None, dummy_env, env_sampler, textures: HashMap::new(), pictures: HashMap::new(), decoded: HashMap::new(), draft: false }
+        StageShared { collider: Arc::new(Vec::new()), collider_top: 0.0, stage_bgl, surface_bgl, sampler, shadow_sampler, dummy_shadow: dummy.create_view(&Default::default()), dummy_reflection: black, reflection_sampler, env: None, dummy_env, env_sampler, textures: HashMap::new(), pictures: HashMap::new(), decoded: HashMap::new(), draft: false, material_unit: 1.0, coating: false }
     }
 
     /// The colour map and normal map of a pattern with a bump strength (made once, then reused).
@@ -555,6 +685,15 @@ impl StageShared {
         Paint { mask: self.dummy_reflection.clone(), earth: self.maps(device, queue, None, 0.0) }
     }
 
+    /// A surface worn through in patches: `wear` is how much (0-1) and the size of the patches.
+    #[allow(clippy::too_many_arguments)]
+    fn worn_surface(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mesh: &TerrainMesh, tex: &TextureSpec, fade_start: f32, mirror: (f64, f64), emissive: f64, wear: [f32; 2]) -> SurfaceGpu {
+        let maps = self.maps(device, queue, tex.procedural, tex.bump);
+        let none = self.no_paint(device, queue);
+        let uniforms = [[0.0; 4], [0.0; 4], [wear[1], 0.0, 0.0, wear[0]]];
+        self.surface_with(device, mesh, tex, fade_start, mirror, emissive, maps, &none, uniforms)
+    }
+
     /// A surface with the trail painted over it.
     #[allow(clippy::too_many_arguments)]
     fn painted_surface(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mesh: &TerrainMesh, tex: &TextureSpec, fade_start: f32, mirror: (f64, f64), emissive: f64, trail: &tessera_stage::TrailPaint, earth: &TextureSpec) -> SurfaceGpu {
@@ -585,6 +724,23 @@ impl StageShared {
             paint_rect: painted[0],
             paint_color: painted[1],
             paint_params: painted[2],
+            material: tex.material.map_or([0.0; 4], |m| {
+                let kind = match m.kind {
+                    _ if self.coating => 3.0,
+                    tessera_stage::MaterialKind::Concrete => 1.0,
+                    tessera_stage::MaterialKind::Asphalt => 2.0,
+                    tessera_stage::MaterialKind::Grass => 4.0,
+                    tessera_stage::MaterialKind::Checker => 5.0,
+                };
+                match m.kind {
+                    tessera_stage::MaterialKind::Checker if !self.coating => [kind, self.material_unit, m.wave as f32, m.diamond as f32],
+                    _ => [kind, self.material_unit, m.wear as f32, m.wet as f32],
+                }
+            }),
+            material_more: tex.material.map_or([0.0; 4], |m| match m.kind {
+                tessera_stage::MaterialKind::Checker => [m.joints as f32, m.angle.to_radians() as f32, m.contrast as f32, 0.0],
+                _ => [m.joints as f32, m.cracks as f32, m.stains as f32, 0.0],
+            }),
         };
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("surface"), contents: bytemuck::bytes_of(&u), usage: wgpu::BufferUsages::UNIFORM });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {

@@ -15,6 +15,17 @@ struct Light {
     extra: vec4<f32>,
 };
 
+struct PlanetData {
+    dir: vec4<f32>,           // xyz: direction, w: angular radius (radians), 0 = none
+    look: vec4<f32>,          // x: kind, y: swirl, z: rotation (radians), w: haze
+    colors: array<vec4<f32>, 3>, // their w: seed, lights on, city cover
+    ring: vec4<f32>,          // x: 0 none, 1 dust, 2 stations; y: radius, z: width, w: thickness (planet radii)
+    ring_lean: vec4<f32>,     // the ring x: tilt from edge-on, y: lean; the axis z: towards the viewer, w: lean (radians)
+    craters: vec4<f32>,       // x: amount, y: shape, z: size spread; w: facet shape of a crystal one
+    burst: vec4<f32>,         // x: exploded (0-1), y: pieces, z: axis drawn, w: build of a ring of stations
+    gem: vec4<f32>,           // x: crystals sticking out, y: how far (0-1), z: globe (0) to asteroid (1)
+};
+
 struct Stage {
     sun_dir: vec4<f32>,       // xyz: unit vector toward the sun (sky and shadows); w: 1 when shadows are on
     sky_zenith: vec4<f32>,    // rgb; w: cloud coverage
@@ -29,6 +40,14 @@ struct Stage {
     counts: vec4<f32>,        // x: number of lights
     light_vp: mat4x4<f32>,
     lights: array<Light, 8>,
+    aerial: vec4<f32>,        // x: 1 for an aerial sky, y: cloud height, z: cloud depth (radians), w: cirrus
+    aerial2: vec4<f32>,       // x: cloud drift (radians), y: number of suns
+    sun2: vec4<f32>,          // xyz: direction, w: disc radius (radians)
+    sun2_color: vec4<f32>,
+    sun3: vec4<f32>,
+    sun3_color: vec4<f32>,
+    planets: array<PlanetData, 3>,
+    space: array<vec4<f32>, 18>,
 };
 @group(2) @binding(0) var<uniform> st: Stage;
 @group(2) @binding(4) var shadow_tex: texture_depth_2d;
@@ -47,7 +66,9 @@ struct Surface {
     flags: vec4<f32>,         // x: metalness; y: how much it mirrors (0 = not at all); z: reflection blur
     paint_rect: vec4<f32>,    // the painted trail: xy: its smallest x and z; zw: the inverse of its extent
     paint_color: vec4<f32>,   // rgb: the colour of its earth (linear); w: roughness
-    paint_params: vec4<f32>,  // x: tile size; y: bump; z: 1 = there is a trail
+    paint_params: vec4<f32>,  // x: tile size; y: bump; z: 1 = there is a trail; w: wear of a painted marking (x: its patches)
+    material: vec4<f32>,      // x: 0 none, 1 concrete, 2 asphalt, 3 a coating; y: model radii per world unit; z: wear; w: wet
+    material_more: vec4<f32>, // x: slab side (0 none); y: cracks; z: stains
 };
 @group(3) @binding(0) var<uniform> sf: Surface;
 @group(3) @binding(1) var surf_tex: texture_2d<f32>;
@@ -116,27 +137,51 @@ fn env_color(d: vec3<f32>, lod: f32) -> vec3<f32> {
     return textureSampleLevel(env_tex, env_smp, vec2<f32>(u, v), lod).rgb;
 }
 
+// space all round, or an open sky with no ground under it (else the painted sky of a setting)
+fn in_space() -> bool { return st.aerial.x > 1.5 && st.aerial.x < 2.5; }
+fn open_air() -> bool { return st.aerial.x > 0.5 && st.aerial.x < 1.5; }
+
 fn sky_base(d: vec3<f32>, sun_dir: vec3<f32>, with_disc: bool) -> vec3<f32> {
     // The background is the panorama itself; the ambient light and reflections read its blurry levels.
     if (st.counts.y > 0.5) { return env_color(d, select(5.0, 0.0, with_disc)); }
+    if (in_space() && st.aerial2.w < 0.5) { return space_light(d, sun_dir); }
     let sun_amount = max(dot(d, sun_dir), 0.0);
     let up = max(d.y, 0.0);
     let haze_amount = st.sky_sun.w;
     var sky = mix(st.sky_horizon.rgb, st.sky_zenith.rgb, pow(up, 0.4));
-    let haze = exp(-up * 6.0) * haze_amount;
+    // seen from high up there is no ground: the sky goes on below the horizon, down to the colour straight down
+    var height = up;
+    if (open_air()) {
+        height = abs(d.y);
+        if (d.y < 0.0) { sky = mix(st.sky_horizon.rgb, st.sky_ground.rgb, pow(min(-d.y, 1.0), 0.55)); }
+    }
+    let haze = exp(-height * 6.0) * haze_amount;
     sky = mix(sky, st.sky_horizon.rgb + st.sky_sun.rgb * 0.12 * pow(sun_amount, 3.0), haze * 0.7);
     sky += st.sky_sun.rgb * (0.30 * pow(sun_amount, 6.0) + 0.55 * pow(sun_amount, 48.0)) * st.misc.x;
     if (with_disc) {
         let r = st.sky_ground.w;
         sky += st.sky_sun.rgb * smoothstep(cos(r * 1.25), cos(r), sun_amount) * 5.0;
     }
+    if (st.aerial.x > 0.5) {
+        if (st.aerial2.y > 1.5) { sky += extra_sun(d, st.sun2, st.sun2_color.rgb, with_disc); }
+        if (st.aerial2.y > 2.5) { sky += extra_sun(d, st.sun3, st.sun3_color.rgb, with_disc); }
+    }
     return sky;
 }
 
 fn sky_color(d: vec3<f32>) -> vec3<f32> {
     let sun_dir = normalize(st.sun_dir.xyz);
+    if (in_space()) {
+        let sky = space_sky(d, sun_dir);
+        // over a ground, what shows below the horizon is the haze it fades into
+        if (st.aerial2.z > 0.5 && st.fog.w > 0.5) { return mix(sky, st.fog.rgb, smoothstep(0.0, 0.05, -d.y)); }
+        return sky;
+    }
     var sky = sky_base(d, sun_dir, true);
     let sun_amount = max(dot(d, sun_dir), 0.0);
+    if (open_air()) { return aerial_clouds(d, sky, sun_dir); }
+    // bodies added to the painted sky of a setting: behind its clouds
+    if (st.aerial.x > 2.5) { sky = far_bodies(d, sky, sun_dir); }
 
     // Clouds on a plane above the viewer, in perspective.
     if (d.y > 0.015 && st.sky_zenith.w > 0.001) {
@@ -164,9 +209,14 @@ fn sky_color(d: vec3<f32>) -> vec3<f32> {
     return mix(st.sky_horizon.rgb * 0.95, st.sky_ground.rgb, below);
 }
 
+// The angle one pixel of the sky covers, for what is drawn there to smooth its own edges.
+var<private> sky_pixel: f32;
+
 @fragment
 fn fs_sky_stage(v: SkyOut) -> @location(0) vec4<f32> {
     let dir = normalize(unproject(v.ndc, 1.0) - unproject(v.ndc, 0.0));
+    let beside = v.ndc + vec2<f32>(2.0 / max(g.rect.z, 1.0), 0.0);
+    sky_pixel = length(normalize(unproject(beside, 1.0) - unproject(beside, 0.0)) - dir);
     // The background is shown as authored: no tone mapping.
     if (st.counts.y > 0.5) {
         // An HDRI goes through the same tone mapping as the lit models, so both agree.
@@ -458,6 +508,182 @@ fn vs_surface(i: TIn) -> TOut {
     return o;
 }
 
+// ---------------------------------------------------------------- materials (concrete, asphalt), from the position alone
+
+fn m_hash(p: vec2<f32>) -> f32 {
+    // integer hash: the grain is thousands of cells wide, too many for a float one
+    let q = vec2<u32>(vec2<i32>(p) + vec2<i32>(32768));
+    var h = (q.x * 1597334677u) ^ (q.y * 3812015801u);
+    h = (h ^ (h >> 15u)) * 2246822519u;
+    return f32(h ^ (h >> 13u)) / 4294967295.0;
+}
+
+fn m_noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    var f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(m_hash(i), m_hash(i + vec2<f32>(1.0, 0.0)), f.x), mix(m_hash(i + vec2<f32>(0.0, 1.0)), m_hash(i + vec2<f32>(1.0, 1.0)), f.x), f.y);
+}
+
+fn m_fbm(p: vec2<f32>) -> f32 {
+    return m_noise(p) * 0.55 + m_noise(p * 2.13 + vec2<f32>(5.2, 1.3)) * 0.3 + m_noise(p * 4.37 + vec2<f32>(1.7, 9.2)) * 0.15;
+}
+
+// Cellular noise: x: distance to the nearest point, y: to the second, z: the nearest one's own random.
+fn m_cells(p: vec2<f32>) -> vec3<f32> {
+    let i = floor(p);
+    let f = fract(p);
+    var near = 8.0;
+    var next = 8.0;
+    var id = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let o = vec2<f32>(f32(x), f32(y));
+            let at = o + vec2<f32>(m_hash(i + o), m_hash(i + o + vec2<f32>(91.0, 47.0))) - f;
+            let d = dot(at, at);
+            if (d < near) {
+                next = near;
+                near = d;
+                id = m_hash(i + o + vec2<f32>(13.0, 171.0));
+            } else if (d < next) {
+                next = d;
+            }
+        }
+    }
+    return vec3<f32>(sqrt(near), sqrt(next), id);
+}
+
+// How much of a detail `size` wide can be shown when a pixel covers `px`: finer than a pixel it would only shimmer.
+fn m_seen(size: f32, px: f32) -> f32 {
+    return 1.0 - smoothstep(0.5, 1.5, px / size);
+}
+
+// A thin dark line `half` wide at distance `d`, faded out when narrower than a pixel.
+fn m_line(d: f32, half: f32, px: f32) -> f32 {
+    return (1.0 - smoothstep(half, half + px, d)) * min(1.0, 2.0 * half / px);
+}
+
+struct Mat {
+    shade: f32,   // multiplies the colour
+    rough: f32,   // added to the roughness
+    slope: vec2<f32>,
+    puddle: f32,
+    tint: vec3<f32>,
+};
+
+// `q`: the position on the surface's plane in model radii; `px`: how much of it a pixel covers.
+fn material_at(q: vec2<f32>, px: f32) -> Mat {
+    var m = Mat(1.0, 0.0, vec2<f32>(0.0), 0.0, vec3<f32>(1.0));
+    let kind = sf.material.x;
+    let wear = sf.material.z;
+    if (kind > 4.5) {
+        // a chequered flag: squares that stretch to lozenges, rippling in the wind, each edge averaged over the pixel
+        let cell = max(sf.material_more.x, 1e-3);
+        let ripple = sf.material.z;
+        let lozenge = sf.material.w;
+        let swell = q.x * 1.35 + 0.9 * sin(q.y * 0.8);
+        let warped = q + ripple * vec2<f32>(0.22 * sin(q.y * 2.1 + q.x * 0.6), 0.5 * sin(swell) + 0.12 * sin(q.x * 3.1));
+        let c = cos(sf.material_more.y);
+        let s = sin(sf.material_more.y);
+        let turned = mat2x2<f32>(c, s, -s, c) * warped;
+        let e1 = mix(vec2<f32>(1.0, 0.0), vec2<f32>(0.707, 0.43), lozenge);
+        let e2 = mix(vec2<f32>(0.0, 1.0), vec2<f32>(-0.707, 0.43), lozenge);
+        let p = vec2<f32>(dot(turned, e1), dot(turned, e2)) / cell;
+        let w = max(px / cell, 1e-4) * (1.0 + ripple);
+        let wave = clamp((abs(fract(p * 0.5) - vec2<f32>(0.5)) - vec2<f32>(0.25)) * 2.0 / w, vec2<f32>(-0.5), vec2<f32>(0.5));
+        let mask = 0.5 + 2.0 * wave.x * wave.y;
+        m.tint = vec3<f32>(mix(0.22, mix(0.005, 1.0, mask), clamp(sf.material_more.z, 0.0, 1.0)));
+        // the folds catch the light on one side and fall in shadow on the other
+        m.shade = 1.0 + ripple * 0.45 * cos(swell);
+        return m;
+    }
+    if (kind < 1.5) {
+        // concrete: soft clouds, a mottling, a fine grain
+        m.shade = 0.80 + 0.28 * m_fbm(q * 0.9) + 0.14 * m_fbm(q * 5.0 + vec2<f32>(3.0, 8.0));
+        let grain = m_seen(0.012, px);
+        if (grain > 0.0) {
+            let p = q / 0.012;
+            let h = m_noise(p);
+            m.shade += (h - 0.5) * 0.18 * grain;
+            m.slope = vec2<f32>(m_noise(p + vec2<f32>(0.5, 0.0)) - h, m_noise(p + vec2<f32>(0.0, 0.5)) - h) * 0.1 * grain;
+        }
+    } else if (kind < 2.5) {
+        // asphalt: stones of several greys set in a darker binder
+        m.shade = 0.90 + 0.20 * m_fbm(q * 0.8);
+        let stone = m_seen(0.015, px);
+        if (stone > 0.0) {
+            let c = m_cells(q / 0.015);
+            let body = smoothstep(0.0, 0.18, c.y - c.x);
+            let tone = mix(0.62, 0.70 + 0.85 * c.z * c.z, body);
+            m.shade *= mix(1.0, tone, stone);
+            m.slope = vec2<f32>(c.z - 0.5, m_noise(q / 0.01) - 0.5) * 0.35 * stone;
+        }
+        m.rough = 0.08;
+    }
+    if (kind > 3.5) {
+        // grass: clumps at two sizes, blades seen close, yellowed patches, mowing bands
+        m.shade = 0.66 + 0.42 * m_fbm(q * 0.35) + 0.30 * m_fbm(q * 3.0 + vec2<f32>(5.0, 9.0));
+        let blade = m_seen(0.03, px);
+        if (blade > 0.0) {
+            let a = m_noise(q / vec2<f32>(0.012, 0.045));
+            let b = m_noise(q.yx / vec2<f32>(0.012, 0.045) + vec2<f32>(17.0, 3.0));
+            m.shade *= mix(1.0, 0.55 + 0.9 * max(a, b) * max(a, b), blade);
+            m.slope = vec2<f32>(a - 0.5, b - 0.5) * 0.5 * blade;
+        }
+        let dry = smoothstep(0.75 - 0.35 * wear, 0.95 - 0.35 * wear, m_fbm(q * 0.8 + vec2<f32>(23.0, 41.0)));
+        m.tint = mix(vec3<f32>(1.0), vec3<f32>(1.75, 1.25, 0.80), dry * min(wear * 1.5, 1.0));
+        // broad irregular patches, lusher or paler, so that a wide field is not one flat tone
+        let patchy = m_fbm(q * 0.11 + vec2<f32>(61.0, 13.0)) - 0.5;
+        m.shade *= 1.0 + 0.55 * patchy;
+        m.tint *= mix(vec3<f32>(1.0), vec3<f32>(1.18, 1.06, 0.82), smoothstep(0.02, 0.3, m_fbm(q * 0.06 + vec2<f32>(9.0, 77.0)) - 0.45));
+        let band = sf.material_more.x;
+        if (band > 0.0) {
+            m.shade *= 1.0 + 0.11 * clamp(sin(q.y * 3.14159 / band) * 5.0, -1.0, 1.0);
+        }
+        m.rough = 0.05;
+    }
+    if (kind < 2.5) {
+        if (wear > 0.0) {
+            let worn = smoothstep(0.45, 0.8, m_fbm(q * 1.7 + vec2<f32>(11.0, 2.0)));
+            m.shade *= 1.0 + 0.16 * wear * worn;
+            m.rough -= 0.22 * wear * worn;
+            // small pits, gathered in the worn places
+            let pits = m_cells(q / 0.045);
+            let pit = (1.0 - smoothstep(0.04, 0.16, pits.x)) * step(1.0 - 0.18 * wear, pits.z) * m_seen(0.012, px);
+            m.shade *= 1.0 - 0.3 * pit * (0.3 + 0.7 * worn);
+        }
+        let slab = sf.material_more.x;
+        if (slab > 0.0) {
+            let g2 = abs(fract(q / slab + vec2<f32>(0.5)) - vec2<f32>(0.5)) * slab;
+            m.shade *= 1.0 - 0.45 * m_line(min(g2.x, g2.y), 0.004, px);
+            // each slab its own tone
+            m.shade *= 0.95 + 0.10 * m_hash(floor(q / slab + vec2<f32>(0.5)));
+        }
+        let cracks = sf.material_more.y;
+        if (cracks > 0.0) {
+            let warp = vec2<f32>(m_fbm(q * 3.0), m_fbm(q * 3.0 + vec2<f32>(31.0, 17.0)));
+            let c = m_cells(q * 0.9 + warp * 0.9);
+            let only = smoothstep(0.72 - 0.4 * cracks, 0.85 - 0.4 * cracks, m_fbm(q * 0.7 + vec2<f32>(41.0, 3.0)));
+            m.shade *= 1.0 - 0.5 * m_line((c.y - c.x) * 0.55, 0.0022, px) * only;
+        }
+    }
+    let stains = sf.material_more.z;
+    if (stains > 0.0) {
+        let blot = m_fbm(q * 2.6 + vec2<f32>(19.0, 57.0)) + 0.12 * m_noise(q * 14.0);
+        let s = smoothstep(0.86 - 0.22 * stains, 0.98 - 0.22 * stains, blot);
+        m.shade *= 1.0 - 0.45 * s;
+        m.rough -= 0.3 * s;
+    }
+    let wet = sf.material.w;
+    if (wet > 0.0) {
+        m.puddle = smoothstep(0.78 - 0.5 * wet, 0.84 - 0.5 * wet, m_fbm(q * 0.55 + vec2<f32>(7.0, 23.0)));
+        // damp everywhere, darker and smooth in the puddles
+        m.shade *= (1.0 - 0.15 * wet) * (1.0 - 0.35 * m.puddle);
+        m.slope *= 1.0 - m.puddle;
+    }
+    return m;
+}
+
 @fragment
 fn fs_surface(v: TOut) -> @location(0) vec4<f32> {
     let uv = v.uv / sf.params.x;
@@ -478,6 +704,22 @@ fn fs_surface(v: TOut) -> @location(0) vec4<f32> {
     }
     var base = sf.color.rgb * tex * v.tint;
     var roughness = sf.color.w;
+    var puddle = 0.0;
+    // the surface's own plane: the floor, or a face turned one way or the other
+    let an = abs(normalize(v.normal));
+    let plane = select(select(v.world.xy, v.world.zy, an.x > an.z), v.world.xz, an.y >= 0.5);
+    let q = plane * sf.material.y;
+    let px = max(length(fwidth(q)) * 0.7, 1e-5);
+    if (sf.material.x > 0.5) {
+        let m = material_at(q, px);
+        base = sf.color.rgb * v.tint * m.tint * m.shade;
+        n = normalize(v.normal);
+        if (dot(n, normalize(g.eye.xyz - v.world)) < 0.0) { n = -n; }
+        let tilt = select(select(vec3<f32>(m.slope.x, m.slope.y, 0.0), vec3<f32>(0.0, m.slope.y, m.slope.x), an.x > an.z), vec3<f32>(m.slope.x, 0.0, m.slope.y), an.y >= 0.5);
+        n = normalize(n - tilt);
+        puddle = m.puddle;
+        roughness = mix(clamp(roughness + m.rough, 0.05, 1.0), 0.16, puddle);
+    }
     // The trail, painted on the ground: seen from above, so no relief can pierce it.
     let mask_uv = (v.world.xz - sf.paint_rect.xy) * sf.paint_rect.zw;
     let mask = textureSample(paint_mask, surf_smp, mask_uv);
@@ -510,13 +752,20 @@ fn fs_surface(v: TOut) -> @location(0) vec4<f32> {
     } else if (fade < 1.5) {
         alpha = clamp((1.0 - r) / max(fwidth(r), 1e-5), 0.0, 1.0);
     }
+    if (sf.paint_params.w > 0.0) {
+        // Worn paint: the ground drawn before shows through, in patches and in fine chips.
+        let q = v.world.xz / sf.paint_params.x;
+        let patches = c_noise(q) * 0.6 + c_noise(q * 5.3 + vec2<f32>(7.1, 3.7)) * 0.4;
+        let w = sf.paint_params.w;
+        alpha *= (1.0 - 0.2 * w) * (1.0 - smoothstep(0.90 - 0.42 * w, 1.08 - 0.42 * w, patches));
+    }
     var col = aces(lit);
     if (sf.flags.y > 0.0 && g.clip.z > 0.5) {
         // A glossy floor mirrors the scene, more at grazing angles (Fresnel).
         let nv = max(dot(n, normalize(g.eye.xyz - v.world)), 0.0);
         let fres = 0.10 + 0.90 * pow(1.0 - nv, 5.0);
-        let k = clamp(sf.flags.y * fres, 0.0, 1.0);
-        col = mix(col, reflection_at(v.clip.xy, sf.flags.z * 4.0), k);
+        let k = clamp(mix(sf.flags.y * fres, 0.12 + 0.8 * fres, puddle), 0.0, 1.0);
+        col = mix(col, reflection_at(v.clip.xy, sf.flags.z * 4.0 * (1.0 - puddle)), k);
     }
     if (below_mirror(v.world)) { discard; }
     return vec4<f32>(encode(with_fog(col, v.world)), alpha);
