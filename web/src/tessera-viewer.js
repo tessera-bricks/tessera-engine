@@ -23,8 +23,9 @@
 //   (tessera-viewer-debug.js, a separate file: attachDebug(element) draws a debug panel over the viewer)
 //   perf        "true": a small readout of the frame rate and the drawing time over the canvas (also setPerf(), getPerf())
 //   pick        "true": a click (not a drag) on the model fires `tessera-pick` with the part under it
-//   backend     "gl" for WebGL2, "webgpu" for WebGPU. Left out: WebGPU where there is one, except on WebKit
-//               (Safari, and every browser of an iPhone), where WebGL2 draws large models much faster
+//   backend     "gl" for WebGL2, "webgpu" for WebGPU. Left out: WebGPU where it gives a device, else WebGL2;
+//               always WebGL2 on WebKit (Safari, and every browser of an iPhone), which draws large models
+//               much faster with it
 //   quality     "quality" (default), "balanced" or "eco": for phones and batteries. Below "quality" the canvas
 //               follows at most 2 device pixels per CSS pixel; set it back to "quality" before saving a picture
 //
@@ -95,6 +96,21 @@ async function withoutWebGpu(create) {
     return await create();
   } finally {
     if (--hidingGpu === 0) delete navigator.gpu;
+  }
+}
+
+/**
+ * Whether WebGPU gives a device: a browser can have `navigator.gpu` and no adapter behind it (GPU on a block
+ * list, Linux, a virtual machine). Asked before the viewer is created: once a canvas has a WebGPU context, it
+ * cannot give a WebGL2 one any more.
+ */
+async function webGpuWorks() {
+  try {
+    const device = await (await navigator.gpu?.requestAdapter())?.requestDevice();
+    device?.destroy();
+    return !!device;
+  } catch {
+    return false;
   }
 }
 
@@ -176,7 +192,9 @@ export class TesseraViewer extends HTMLElement {
       await ensureWasm();
       if (this.#destroyed) return;
       this.#fit();
-      const backend = this.getAttribute('backend'), gl = backend === 'gl' || (backend !== 'webgpu' && WEBKIT);
+      const backend = this.getAttribute('backend');
+      const gl = backend === 'gl' || (backend !== 'webgpu' && (WEBKIT || !(await webGpuWorks())));
+      if (this.#destroyed) return;
       const create = () => Viewer.create(this.#canvas);
       const v = await (gl ? withoutWebGpu(create) : create());
       if (this.#destroyed) { v.free(); return; }
