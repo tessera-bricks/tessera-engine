@@ -3,7 +3,7 @@
 #   - a tag `viewer-vX.Y.Z` (must match web/package.json): the same, then npm publish and a GitHub release
 #
 # tessera-core is public and the crates depend on it by a relative path, so it is checked out next to this repository.
-# Secret: NPM_TOKEN (publish rights on the @tessera scope).
+# Secret: NPM_TOKEN (publish rights on the @tessera scope). Without it the GitHub release is made and npm is skipped.
 name: viewer-package
 
 on:
@@ -76,7 +76,7 @@ jobs:
 
       - name: Pack
         working-directory: tessera-engine/web/dist
-        run: npm pack --pack-destination "$RUNNER_TEMP/pack" && ls -l "$RUNNER_TEMP/pack"
+        run: mkdir -p "$RUNNER_TEMP/pack" && npm pack --pack-destination "$RUNNER_TEMP/pack" && ls -l "$RUNNER_TEMP/pack"
       - uses: actions/upload-artifact@v4
         with:
           name: tessera-viewer-package
@@ -90,6 +90,8 @@ jobs:
     permissions:
       contents: write   # the GitHub release
       id-token: write   # npm provenance
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       # the full history of both repositories: the release notes are read from their commits
       - uses: actions/checkout@v4
@@ -101,6 +103,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, registry-url: 'https://registry.npmjs.org' }
       - name: npm publish
+        if: env.NPM_TOKEN != ''
         run: npm publish pack/*.tgz --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
