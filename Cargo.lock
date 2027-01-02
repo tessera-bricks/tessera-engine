@@ -1033,7 +1033,7 @@ dependencies = [
 
 [[package]]
 name = "tessera-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "serde_json",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "tessera-player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "image",
@@ -1057,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "tessera-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -1076,11 +1076,11 @@ dependencies = [
 
 [[package]]
 name = "tessera-serve"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "tessera-stage"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1088,7 +1088,7 @@ dependencies = [
 
 [[package]]
 name = "tessera-timeline"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "effectcraft-keyframe",
  "effectcraft-time",
@@ -1100,7 +1100,7 @@ dependencies = [
 
 [[package]]
 name = "tessera-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "console_error_panic_hook",
  "glam",
