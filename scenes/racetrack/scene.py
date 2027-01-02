@@ -2,7 +2,7 @@
 """A race circuit in the countryside: realistic, open, with a generated layout.
 
 Family: open, realistic. Budget: full ~2200 solids / ~250 paint shapes, light ~1100 solids, min paint and a few solids; 8 lights.
-Grass, road, gravel and concrete are procedural materials. Day or night: at night the sun goes off and four tall
+Grass, road, gravel and concrete are procedural materials. At night (the sky decides) four tall
 floodlight masts light the track.
 The layout is drawn from SEED: a main straight along +Z, then a loop through random points on its +X side, rejected while it
 crosses itself or turns too tight. The model can stand at three places (finish line, a corner, the pits).
@@ -41,7 +41,7 @@ SUN_AZ, SUN_EL = 48, 36
 HEMI_I, SUN_I = 0.95, 3.2
 PODIUM_X, PODIUM_Z, PODIUM_STEP = -15.0, -37.0, 0.55
 FLAG_DIAMOND, FLAG_WAVE = 0.35, 0.6
-MOON_I, PODIUM_SHARE = 0.9, 0.22
+PODIUM_SHARE = 0.22
 LINE_Z = -4.2      # the finish line, just behind the model
 FLOOD_I = 2.6      # a floodlight at night (the light it throws where it aims)
 HILLS, HILL_LENGTH = 1.3, 70.0   # soft hills: height and distance between them (the pits stay level)
@@ -596,37 +596,29 @@ def build(level):
              spot_at("podium", PODIUM_X, PODIUM_Z, 90.0, height=PODIUM_STEP)]
 
     lights = [hemisphere("#cfe0f2", "#6a6a52", intensity=HEMI_I), sun(SUN_AZ, SUN_EL, color="#ffe9c6", intensity=SUN_I)]
-    # off by day; with the sun off, the first of them casts the shadow
-    # the night's moon, listed before the floodlights so that it casts the shadow: the model then stands on the ground
-    # wherever it is, however far from the masts
-    moon = sun(SUN_AZ + 20, 58, color="#b4c4ea", intensity=MOON_I, id="moon")
-    moon["enabled"] = False
-    lights.append(moon)
+    # lamps of the night: off until the sky switches them (or the panel)
     for name, at, aim, angle in floods:
         if name == "podium":
             # close by: far weaker than the masts, or it burns out the carpet
             lamp = spot("podium", [round(v, 3) for v in at], [round(v, 3) for v in aim], angle=angle, penumbra=1.0, color="#f4f6ff", intensity=FLOOD_I * PODIUM_SHARE)
-            lamp["enabled"] = False
+            lamp.update(enabled=False, night=True)
             lights.append(lamp)
             continue
         lamp = spot(f"flood-{name}", [round(v, 3) for v in at], [round(v, 3) for v in aim], angle=angle, penumbra=1.0, color="#eaf1ff", intensity=FLOOD_I, shadow=True)
-        lamp["enabled"] = False
+        lamp.update(enabled=False, night=True)
         lights.append(lamp)
     day = dict(zenith="#4f7fb8", horizon="#c3d4e2", sun_color="#fff1d6", ground="#56693a")
-    night = dict(zenith="#03060d", horizon="#141d2e", sun_color="#c9d6f0", ground="#070a08")
     sky = sky_clouds(day["zenith"], day["horizon"], sun_azimuth=SUN_AZ, sun_elevation=SUN_EL, coverage=0.42, cloud_scale=0.9,
                      sun_color=day["sun_color"], haze=0.45, ground=day["ground"])
-
-    def fade(path, a, b):
-        """A target worth `a` by day and `b` by night."""
-        return (path, b - a, a)
-
-    targets = [fade("lights/sun/enabled", 1, 0), fade("lights/flood*/enabled", 0, 1), fade("lights/moon/enabled", 0, 1), fade("lights/podium/enabled", 0, 1), fade("lights/sky/intensity", HEMI_I, 0.55),
-               fade("stage/exposure", 1.0, 1.05), fade("stage/environment", 0.55, 0.35), fade("sky/sun_glow", 1.0, 0.0),
-               fade("solids/flood-lamp*/emissive", 0.05, 2.2), fade("solids/lamp*/emissive", 0.1, 1.1), fade("solids/window*/emissive", 0.0, 0.45), fade("solids/sign*/emissive", 0.5, 1.6)]
-    for key in day:
-        for i, ch in enumerate("rgb"):
-            targets.append(fade(f"sky/{key}/{ch}", int(day[key][1 + 2 * i:3 + 2 * i], 16), int(night[key][1 + 2 * i:3 + 2 * i], 16)))
+    # one sky for every hour (tessera_stage::daylight): it follows its sun from the start, over a ground
+    bodies = json.loads((Path(__file__).resolve().parent.parent / "sky_bodies.json").read_text())["aerial"]
+    sky["clouds"]["aerial"] = dict(bodies, suns=1.0, planet_count=0.0, grounded=1.0, backdrop=0.0, follow=1.0)
+    # what glows once the lamps are on
+    for solid_ in S:
+        for prefix, glow in (("flood-lamp", 2.2), ("lamp", 1.1), ("window", 0.45), ("sign", 1.6)):
+            if solid_["id"].startswith(prefix):
+                solid_["night_emissive"] = glow
+                break
     params = [
         param("track_spot", "Location", 0, 2, 0, ["stage/spot"], group="Circuit", options=["On the track", "Pits", "Podium"], tab="place"),
         param("podium_backdrop", "Backdrop", 0, 1, 0, [("solids/bd-flag*/visible", -1.0, 1.0), "solids/bd-team*/visible"], group="Circuit", options=["Chequered flag", "Sponsors"], show_when=("track_spot", [2]), tab="place"),
@@ -637,17 +629,10 @@ def build(level):
         param("track_along", "Position on the circuit", 0, 100, 0, ["spots/track/along"], group="Circuit", unit="%", show_when=("track_spot", [0]), tab="place"),
         param("pit_along", "Position in the pit lane", 0, 100, 50, ["spots/pits/along"], group="Circuit", unit="%", show_when=("track_spot", [1]), tab="place"),
         param("ground_hills", "Hills", 0, 3, HILLS, ["ground/roll/height"], group="Circuit", tab="ground"),
-        param("light_time", "Time of day", 0, 1, 0, targets, group="Light", options=["Day", "Night"], tab="sky"),
         param("light_floods", "Floodlights: power", 0, 8, FLOOD_I, ["lights/flood*/intensity", ("lights/podium/intensity", PODIUM_SHARE, 0.0)], group="Light", tab="structure"),
         param("start_lights", "Start lights", 0, 5, 5, [(f"solids/start-red{k}*/visible", 1.0, -float(k)) for k in range(5)], group="Light", tab="structure"),
         *common_params((SUN_AZ, SUN_EL)),
     ]
-    # the sun's own settings mean nothing at night: shown by day only. Its size becomes the scene's, to be hidden with them
-    params.append(param("sun_size", "Sun size", 0.2, 5, 1, ["sky/sun_size"], group="Scene sun", tab="sky"))
-    by_day = param("", "", 0, 1, 0, [], show_when=("light_time", [0]))["show_when"]
-    for p in params:
-        if p["id"].startswith("sun_"):
-            p["show_when"] = by_day
     S = [{**s, "position": [round(v, 3) for v in s["position"]], "size": [round(v, 3) for v in s["size"]],
           "aim_at": s["aim_at"] and [round(v, 3) for v in s["aim_at"]]} for s in S]
     for mark_ in P:

@@ -152,7 +152,7 @@ impl StageState {
 impl AerialSky {
     /// Is there anything more in this sky than its own sun?
     pub fn has_bodies(&self) -> bool {
-        self.suns > 1.5 || self.planet_count > 0.5 || self.backdrop > 0.5 || self.space.is_some_and(|s| s.galaxy.shown > 0.5 || s.pulsar.shown > 0.5 || s.black_hole.shown > 0.5)
+        self.suns > 1.5 || self.moon.shown > 0.5 || self.planet_count > 0.5 || self.backdrop > 0.5 || self.space.is_some_and(|s| s.galaxy.shown > 0.5 || s.pulsar.shown > 0.5 || s.black_hole.shown > 0.5)
     }
 
     pub fn set_hidden(&mut self, body: &str, hidden: bool) {

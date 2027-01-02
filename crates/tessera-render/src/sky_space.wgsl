@@ -203,6 +203,51 @@ fn black_hole(d: vec3<f32>, behind: vec3<f32>) -> vec3<f32> {
     return color;
 }
 
+// How much a sun at `sun` lights the point of normal `n`.
+fn lit_by(n: vec3<f32>, sun: vec3<f32>) -> f32 { return smoothstep(-0.04, 0.16, dot(n, sun)); }
+
+// The moon over `behind`, `air` being the sky without anything beyond it. `night` (0 to 1): by day it is a pale shape the air
+// shows through, at night it has a halo. Either way it hides the stars behind it.
+fn moon(d: vec3<f32>, behind: vec3<f32>, air: vec3<f32>, night: f32) -> vec3<f32> {
+    let radius = st.moon[0].w;
+    if (radius <= 0.0 || dot(d, st.moon[0].xyz) < 0.3) { return behind; }
+    let q = space_plane(d, st.moon[0].xyz, radius);
+    let r = length(q);
+    let color = st.moon[2].rgb;
+    let phase = st.moon[1].x;
+    var sky = behind + color * exp(-max(r - 1.0, 0.0) * 1.6) * 0.16 * st.moon[1].w * phase * night * smoothstep(0.9, 1.1, r);
+    let edge = max(sky_pixel / radius, 0.01);
+    let cover = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, r);
+    if (cover <= 0.0) { return sky; }
+    let n = vec3<f32>(q, sqrt(max(1.0 - r * r, 0.0)));
+    // the light of the sun on it: from the side at a quarter, from behind the viewer when full
+    let turn = (1.0 - phase) * PI;
+    let lean = space_roll(vec2<f32>(sin(turn), 0.0), st.moon[1].y);
+    var sun = vec3<f32>(lean, cos(turn));
+    var lit = lit_by(n, sun);
+    // or from wherever the suns stand, each lighting its side
+    if (st.moon[2].w > 0.5) {
+        let c = st.moon[0].xyz;
+        let u = normalize(cross(c, vec3<f32>(0.0, 1.0, 0.001)));
+        let v = cross(u, c);
+        let world = u * n.x + v * n.y - c * n.z;
+        let main = normalize(st.sun_dir.xyz);
+        // in the frame of the face, for the shadows inside the craters
+        sun = vec3<f32>(dot(main, u), dot(main, v), -dot(main, c));
+        lit = lit_by(world, main);
+        if (st.aerial2.y > 1.5) { lit = 1.0 - (1.0 - lit) * (1.0 - lit_by(world, st.sun2.xyz)); }
+        if (st.aerial2.y > 2.5) { lit = 1.0 - (1.0 - lit) * (1.0 - lit_by(world, st.sun3.xyz)); }
+    }
+    // the ground of a cratered world: broken rims, their shadows, peaks and rays, and dark plains
+    let craters = vec4<f32>(st.moon[1].z, 0.55, 0.65, 0.0);
+    let ground = cratered_surface(n, vec3<f32>(7.31), 0.5, color * 0.66, color * 0.84, color * 0.38, craters, sun);
+    let face = ground.color * (0.85 + 0.15 * n.z);
+    // what the sun does not reach is the colour of the air in front of it
+    let by_night = air * (1.0 - lit) + face * (lit * 0.9 + 0.012);
+    let by_day = air + (sky - behind) + face * lit * 0.4;
+    return mix(sky, mix(by_day, by_night, night), cover);
+}
+
 fn space_sun(d: vec3<f32>, dir: vec3<f32>, radius: f32, tint: vec3<f32>) -> vec3<f32> {
     if (radius <= 0.0) { return vec3<f32>(0.0); }
     let amount = dot(d, dir);
@@ -235,6 +280,7 @@ fn space_sky(d: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
     sky = galaxy(far, sky);
     sky = pulsar(far, sky);
     sky = black_hole(d, sky);
+    sky = moon(d, sky, SPACE_BLACK, 1.0);
     sky += space_sun(d, sun_dir, st.sky_ground.w, st.sky_sun.rgb);
     if (st.aerial2.y > 1.5) { sky += space_sun(d, st.sun2.xyz, st.sun2.w, st.sun2_color.rgb); }
     if (st.aerial2.y > 2.5) { sky += space_sun(d, st.sun3.xyz, st.sun3.w, st.sun3_color.rgb); }

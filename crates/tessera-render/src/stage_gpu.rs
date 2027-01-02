@@ -70,6 +70,8 @@ pub(crate) struct StageUniforms {
     /// three colours; then the galaxy, the pulsar and the black hole: direction and radius; tilt, roll, turn, glow;
     /// first colour (w: twist); second colour (w: detail). A hidden object has no radius.
     pub space: [[f32; 4]; 18],
+    /// The moon: direction and angular radius (0: none); phase, tilt (radians), craters, halo; colour.
+    pub moon: [[f32; 4]; 3],
 }
 
 /// A surface's material, as `Surface` in `stage.wgsl`.
@@ -142,8 +144,12 @@ impl StageUniforms {
             SkySpec::Clouds(c) => c.aerial,
             _ => None,
         };
+        // a sky that follows its sun has set the light already (`StageState::under_the_sky`)
+        let hour = state.daylight();
+        // the sun of such a sky has set: what casts is the moonlight, not the sun the sky draws
+        let sun_down = hour.is_some() && matches!(state.sky, SkySpec::Clouds(c) if c.sun_elevation <= 0.0);
         // space over a ground: little light is left from all round, the suns keep theirs
-        let night = bodies.is_some_and(|a| a.grounded > 0.5 && a.backdrop > 0.5 && a.night > 0.5) && state.ground.is_some();
+        let night = hour.is_none() && bodies.is_some_and(|a| a.grounded > 0.5 && a.backdrop > 0.5 && a.night > 0.5) && state.ground.is_some();
         let dim = if night { 0.3 } else { 1.0 };
         for (orig, l) in state.lighting.iter().enumerate().filter(|(_, l)| l.enabled) {
             if n == MAX_LIGHTS {
@@ -169,14 +175,16 @@ impl StageUniforms {
                     g.pos_type = [d[0] as f32, d[1] as f32, d[2] as f32, 2.0];
                     // The casting light owns the shadow map; a casting sun also gives the sky's sun direction.
                     let casts = caster == Some(orig);
-                    if casts {
+                    if casts && sun_down {
+                        u.sun_dir[3] = 1.0;
+                    } else if casts {
                         u.sun_dir = [d[0] as f32, d[1] as f32, d[2] as f32, 1.0];
                     } else if caster.is_none() && !matches!(state.sky, SkySpec::Clouds(_)) && u.sun_dir[1] == 1.0 {
                         u.sun_dir = [d[0] as f32, d[1] as f32, d[2] as f32, 0.0];
                     }
                     g.color = v4(linear(l.color, l.intensity), if casts { 1.0 } else { 0.0 });
                     // seen from high up, a low sun gives a warm light
-                    if matches!(state.sky, SkySpec::Clouds(c) if c.aerial.is_some_and(|a| a.grounded < 0.5 && a.backdrop < 0.5)) {
+                    if matches!(state.sky, SkySpec::Clouds(c) if c.aerial.is_some_and(|a| a.grounded < 0.5 && a.backdrop < 0.5 && a.follow < 0.5)) {
                         let w = warmth(elevation);
                         for (v, tint) in g.color.iter_mut().zip([1.0, 0.72, 0.48]) {
                             *v *= 1.0 + (tint - 1.0) * w;
@@ -243,7 +251,7 @@ impl StageUniforms {
         if let Some(a) = clouds.aerial {
             // no air in space: a low sun keeps its colour
             // nor is the painted sky of a setting touched by what is added to it
-            let air = f64::from(u8::from(a.backdrop < 0.5 && a.grounded < 0.5)) as f32;
+            let air = f64::from(u8::from(a.backdrop < 0.5 && a.grounded < 0.5 && a.follow < 0.5)) as f32;
             let w = warmth(clouds.sun_elevation) * air;
             clouds.zenith = blend(clouds.zenith, blend(clouds.zenith, 0x1d1c4a, 0.7), w);
             clouds.horizon = blend(clouds.horizon, 0xf29a5c, w * 0.85);
@@ -253,9 +261,10 @@ impl StageUniforms {
                 let radius = (tessera_stage::sky::SUN_DISC_RADIUS * s.size) as f32;
                 ([d[0] as f32, d[1] as f32, d[2] as f32, radius], v4(linear(blend(s.color, 0xff7a30, warmth(s.elevation) * air * 0.6), 1.0), 0.0))
             };
-            u.aerial = [if a.backdrop > 0.5 { 2.0 } else if a.grounded > 0.5 { 3.0 } else { 1.0 }, a.cloud_height.to_radians() as f32, a.cloud_depth.max(1.0).to_radians() as f32, a.cirrus.clamp(0.0, 1.0) as f32];
+            let airless = a.backdrop > 0.5 || hour.is_some_and(|h| h.air < 0.001);
+            u.aerial = [if airless { 2.0 } else if a.grounded > 0.5 { 3.0 } else { 1.0 }, a.cloud_height.to_radians() as f32, a.cloud_depth.max(1.0).to_radians() as f32, a.cirrus.clamp(0.0, 1.0) as f32];
             // w: over a ground in space, lit as the setting was (its painted sky still gives the light from all round)
-            let day = a.grounded > 0.5 && a.night < 0.5;
+            let day = hour.is_none() && a.grounded > 0.5 && a.night < 0.5;
             u.aerial2 = [a.drift.to_radians() as f32, a.suns as f32, a.grounded as f32, f32::from(u8::from(day))];
             (u.sun2, u.sun2_color) = sun(a.sun2);
             (u.sun3, u.sun3_color) = sun(a.sun3);
@@ -281,6 +290,22 @@ impl StageUniforms {
                     u.space[at + 3] = v4(linear(o.color_b, 1.0), o.detail as f32);
                 }
                 u.space[17] = [s.pulsar.axis.to_radians() as f32, s.pulsar.guide as f32, 0.0, 0.0];
+            }
+            if let Some(h) = hour {
+                // what the shader needs of the hour: how much of space shows through, how thin the air is, the clouds' light
+                u.space[17][2] = h.stars() as f32;
+                u.space[17][3] = (1.0 - h.air) as f32;
+                u.space[2][3] = (1.0 - h.day) as f32;
+                u.space[3][3] = (h.dusk * h.air) as f32;
+            }
+            let m = a.moon;
+            if m.shown > 0.5 && !a.is_hidden("moon") {
+                let d = direction_from_angles(m.azimuth, m.elevation);
+                u.moon = [
+                    [d[0] as f32, d[1] as f32, d[2] as f32, m.size.clamp(0.1, 30.0).to_radians() as f32],
+                    [a.moon_share(direction_from_angles(clouds.sun_azimuth, clouds.sun_elevation)) as f32, m.tilt.to_radians() as f32, m.craters.clamp(0.0, 1.0) as f32, m.halo.clamp(0.0, 2.0) as f32],
+                    v4(linear(m.color, 1.0), m.auto_phase as f32),
+                ];
             }
             for (n, (slot, p)) in u.planets.iter_mut().zip(a.planets).enumerate() {
                 let d = direction_from_angles(p.azimuth, p.elevation);

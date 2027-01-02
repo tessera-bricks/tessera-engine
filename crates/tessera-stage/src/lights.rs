@@ -50,6 +50,9 @@ pub struct LightSpec {
     pub enabled: bool,
     pub cast_shadow: bool,
     pub space: Space,
+    /// A lamp of the setting for the night: a sky that follows its sun switches it (see [`crate::daylight`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub night: bool,
 }
 
 impl LightSpec {
@@ -63,7 +66,7 @@ impl LightSpec {
             LightKind::Area { .. } => (0xffffff, 6.0),
             LightKind::Ring { .. } => (0xfff6ea, 2.2),
         };
-        LightSpec { id: id.to_string(), kind, color, intensity, enabled: true, cast_shadow: false, space: Space::Model }
+        LightSpec { id: id.to_string(), kind, color, intensity, enabled: true, cast_shadow: false, space: Space::Model, night: false }
     }
 
     pub fn with_color(mut self, color: u32) -> LightSpec {

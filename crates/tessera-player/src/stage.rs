@@ -93,6 +93,7 @@ impl Stage {
                 // what was added to the sky follows to another setting (going back to the same one takes it away)
                 if self.preset != name {
                     self.state.carry_bodies(&left);
+                    self.state.carry_sky(&left, tessera_stage::preset(&self.preset).as_ref());
                 }
                 self.state.pois = pois;
                 self.state.compositions = compositions;

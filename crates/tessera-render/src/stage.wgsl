@@ -48,6 +48,7 @@ struct Stage {
     sun3_color: vec4<f32>,
     planets: array<PlanetData, 3>,
     space: array<vec4<f32>, 18>,
+    moon: array<vec4<f32>, 3>,  // direction and radius; phase, tilt, craters, halo; colour
 };
 @group(2) @binding(0) var<uniform> st: Stage;
 @group(2) @binding(4) var shadow_tex: texture_depth_2d;
@@ -141,6 +142,13 @@ fn env_color(d: vec3<f32>, lod: f32) -> vec3<f32> {
 fn in_space() -> bool { return st.aerial.x > 1.5 && st.aerial.x < 2.5; }
 fn open_air() -> bool { return st.aerial.x > 0.5 && st.aerial.x < 1.5; }
 
+// A sky that follows its sun (all zero otherwise): how much of space shows through the air (space[17].z), how thin the
+// air is (space[17].w), how much of the night (space[2].w) and of a low sun (space[3].w) there is in the light of the clouds.
+fn hour_tint() -> vec3<f32> {
+    let low = mix(vec3<f32>(1.0), vec3<f32>(1.2, 0.72, 0.5), st.space[3].w);
+    return mix(low, vec3<f32>(0.07, 0.09, 0.16), st.space[2].w);
+}
+
 fn sky_base(d: vec3<f32>, sun_dir: vec3<f32>, with_disc: bool) -> vec3<f32> {
     // The background is the panorama itself; the ambient light and reflections read its blurry levels.
     if (st.counts.y > 0.5) { return env_color(d, select(5.0, 0.0, with_disc)); }
@@ -156,11 +164,16 @@ fn sky_base(d: vec3<f32>, sun_dir: vec3<f32>, with_disc: bool) -> vec3<f32> {
         if (d.y < 0.0) { sky = mix(st.sky_horizon.rgb, st.sky_ground.rgb, pow(min(-d.y, 1.0), 0.55)); }
     }
     let haze = exp(-height * 6.0) * haze_amount;
-    sky = mix(sky, st.sky_horizon.rgb + st.sky_sun.rgb * 0.12 * pow(sun_amount, 3.0), haze * 0.7);
-    sky += st.sky_sun.rgb * (0.30 * pow(sun_amount, 6.0) + 0.55 * pow(sun_amount, 48.0)) * st.misc.x;
+    sky = mix(sky, st.sky_horizon.rgb + st.sky_sun.rgb * 0.12 * pow(sun_amount, 3.0) * (1.0 - st.space[2].w), haze * 0.7);
+    // thinner air: darker, down to the black of space
+    let thin = st.space[17].w;
+    sky = mix(sky, vec3<f32>(0.004, 0.005, 0.009), thin);
+    let glow = (1.0 - thin) * (1.0 - 0.95 * st.space[2].w);
+    sky += st.sky_sun.rgb * (0.30 * pow(sun_amount, 6.0) + 0.55 * pow(sun_amount, 48.0)) * st.misc.x * glow;
     if (with_disc) {
         let r = st.sky_ground.w;
-        sky += st.sky_sun.rgb * smoothstep(cos(r * 1.25), cos(r), sun_amount) * 5.0;
+        // set: nothing is left of the disc at night, even where no ground hides what is below
+        sky += st.sky_sun.rgb * smoothstep(cos(r * 1.25), cos(r), sun_amount) * 5.0 * (1.0 - st.space[2].w * (1.0 - thin));
     }
     if (st.aerial.x > 0.5) {
         if (st.aerial2.y > 1.5) { sky += extra_sun(d, st.sun2, st.sun2_color.rgb, with_disc); }
@@ -179,9 +192,18 @@ fn sky_color(d: vec3<f32>) -> vec3<f32> {
     }
     var sky = sky_base(d, sun_dir, true);
     let sun_amount = max(dot(d, sun_dir), 0.0);
-    if (open_air()) { return aerial_clouds(d, sky, sun_dir); }
+    // what a body hides leaves only the air in front of it: no star, no sun behind it
+    var air = sky;
+    if (st.aerial.x > 0.5) { air = sky_base(d, sun_dir, false); }
+    // what is beyond the air shows at night and as the air thins: the stars, then the nebula
+    // over a ground, the air near the horizon hides them: the sky there is what the haze of the ground melts into
+    let clear_of_air = select(1.0, mix(smoothstep(0.0, 0.22, d.y), 1.0, st.space[17].w), st.aerial.x > 2.5);
+    if (st.space[17].z > 0.001) { sky += stars(d) * st.space[17].z * clear_of_air; }
+    if (st.space[17].w > 0.001 && st.space[1].x > 0.0) { sky = mix(sky, nebula(d, sky), st.space[17].w * clear_of_air); }
+    sky = moon(d, sky, air, max(st.space[2].w, st.space[17].w));
+    if (open_air()) { return aerial_clouds(d, sky, air, sun_dir); }
     // bodies added to the painted sky of a setting: behind its clouds
-    if (st.aerial.x > 2.5) { sky = far_bodies(d, sky, sun_dir); }
+    if (st.aerial.x > 2.5) { sky = far_bodies(d, sky, air, sun_dir); }
 
     // Clouds on a plane above the viewer, in perspective.
     if (d.y > 0.015 && st.sky_zenith.w > 0.001) {
@@ -199,6 +221,7 @@ fn sky_color(d: vec3<f32>) -> vec3<f32> {
         cloud = mix(cloud, shadow_color, smoothstep(0.30, 1.0, density - threshold) * 0.45);
         let edge = cover * (1.0 - cover) * 4.0;
         cloud += st.sky_sun.rgb * edge * pow(sun_amount, 3.0) * 0.9;
+        cloud *= hour_tint();
         let fade = smoothstep(0.015, 0.30, d.y);
         cloud = mix(st.sky_horizon.rgb, cloud, fade);
         sky = mix(sky, cloud, cover * fade);

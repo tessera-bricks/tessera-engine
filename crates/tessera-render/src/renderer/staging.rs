@@ -126,7 +126,9 @@ impl Renderer {
         };
         // the chosen place of the setting comes under the model
         let resolved = state.at_spot();
-        let state = &*resolved;
+        // and a sky that follows its sun sets the colours and the light of the hour
+        let lit = resolved.under_the_sky();
+        let state = &*lit;
         // the setting stands at the world origin (or on the model) and has its own size
         let model_ctx = *ctx;
         let placed = state.placed(ctx);

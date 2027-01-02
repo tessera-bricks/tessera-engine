@@ -59,6 +59,44 @@ pub struct AerialSky {
     pub night: f64,
     /// Bodies kept but not drawn, one bit each (see [`AerialSky::HIDDEN`]).
     pub hidden: f64,
+    /// 1: one sky for every hour (see [`crate::daylight`]): the colours, the light and the haze follow the sun's height.
+    pub follow: f64,
+    /// How thick the air is when the sky follows its sun: 1 as on the ground, 0 none (space).
+    pub atmosphere: f64,
+    pub moon: Moon,
+    /// The setting's night lamps under a sky that follows its sun: 0 on after sunset, 1 off, 2 on.
+    pub lamps: f64,
+}
+
+/// A moon: it shows where it stands, and lights the night of a sky that follows its sun.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Moon {
+    /// 1 shows it.
+    pub shown: f64,
+    pub azimuth: f64,
+    pub elevation: f64,
+    /// Apparent radius, in degrees.
+    pub size: f64,
+    /// 1: the suns light it from where they stand (`phase` and `tilt` are then unused).
+    pub auto_phase: f64,
+    /// The share of its face that is lit: 0 new, 1 full.
+    pub phase: f64,
+    /// Degrees the lit side leans on the picture.
+    pub tilt: f64,
+    /// How marked its craters are, 0 to 1.
+    pub craters: f64,
+    /// The glow round it, 0 to 2.
+    pub halo: f64,
+    /// The strength of its light at night, 0 to 1.
+    pub light: f64,
+    pub color: u32,
+}
+
+impl Default for Moon {
+    fn default() -> Self {
+        Moon { shown: 0.0, azimuth: -60.0, elevation: 30.0, size: 3.0, auto_phase: 1.0, phase: 0.75, tilt: 0.0, craters: 0.6, halo: 0.7, light: 0.3, color: 0xdce3f0 }
+    }
 }
 
 /// What surrounds a sky in space: stars, a nebula, and far objects.
@@ -163,7 +201,25 @@ impl Default for ExtraSun {
 
 impl AerialSky {
     /// The bits of `hidden`, in order.
-    pub const HIDDEN: [&'static str; 8] = ["sun2", "sun3", "planet1", "planet2", "planet3", "galaxy", "pulsar", "black_hole"];
+    pub const HIDDEN: [&'static str; 9] = ["sun2", "sun3", "planet1", "planet2", "planet3", "galaxy", "pulsar", "black_hole", "moon"];
+
+    /// The share of the moon's face that is lit, the sky's own sun standing towards `sun`.
+    pub fn moon_share(&self, sun: [f64; 3]) -> f64 {
+        let m = self.moon;
+        if m.auto_phase < 0.5 {
+            return m.phase.clamp(0.0, 1.0);
+        }
+        let to = |azimuth, elevation| crate::lights::direction_from_angles(azimuth, elevation);
+        let moon = to(m.azimuth, m.elevation);
+        let share = |s: [f64; 3]| ((1.0 - (0..3).map(|k| moon[k] * s[k]).sum::<f64>()) / 2.0).clamp(0.0, 1.0);
+        let mut lit = share(sun);
+        for (n, extra) in [self.sun2, self.sun3].iter().enumerate() {
+            if (n as f64) + 2.0 <= self.suns.round() && !self.is_hidden(["sun2", "sun3"][n]) {
+                lit = lit.max(share(to(extra.azimuth, extra.elevation)));
+            }
+        }
+        lit
+    }
 
     pub fn is_hidden(&self, body: &str) -> bool {
         Self::HIDDEN.iter().position(|b| *b == body).is_some_and(|bit| (self.hidden as u32) & (1 << bit) != 0)
@@ -178,6 +234,10 @@ impl Default for AerialSky {
             backdrop: 0.0,
             night: 1.0,
             hidden: 0.0,
+            follow: 0.0,
+            atmosphere: 1.0,
+            moon: Moon::default(),
+            lamps: 0.0,
             cloud_height: -12.0,
             cloud_depth: 22.0,
             cirrus: 0.4,
@@ -419,6 +479,12 @@ impl SkyMood {
     pub fn apply(self, sky: &mut CloudSky) {
         let (coverage, cloud_scale, haze, sun_glow, zenith, horizon) = self.values();
         *sky = CloudSky { coverage, cloud_scale, haze, sun_glow, zenith, horizon, ..*sky };
+    }
+
+    /// The weather alone: clouds, haze and glow; the colours stay the scene's.
+    pub fn apply_weather(self, sky: &mut CloudSky) {
+        let (coverage, cloud_scale, haze, sun_glow, ..) = self.values();
+        *sky = CloudSky { coverage, cloud_scale, haze, sun_glow, ..*sky };
     }
 }
 

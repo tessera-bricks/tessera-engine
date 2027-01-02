@@ -622,6 +622,9 @@ pub struct SolidSpec {
     pub metalness: f64,
     /// Light the solid gives off by itself (a lens): added to its colour, 0 = none.
     pub emissive: f64,
+    /// What it gives off instead once the night lamps are on (see [`crate::daylight`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub night_emissive: Option<f64>,
     /// How much its top mirrors the model (0-1), as the platform's does. Only for the solid the model stands on, on a
     /// raised spot: the setting has one mirror, at the model's base.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -648,7 +651,7 @@ impl SolidSpec {
     }
 
     pub fn new(id: &str, shape: SolidShape) -> SolidSpec {
-        SolidSpec { id: id.into(), name: String::new(), visible: true, shape, position: [0.0; 3], size: [1.0; 3], aim_at: None, color: 0x202024, roughness: 0.6, metalness: 0.2, emissive: 0.0, reflection: 0.0, follow: None, on_ground: false, material: None }
+        SolidSpec { id: id.into(), name: String::new(), visible: true, shape, position: [0.0; 3], size: [1.0; 3], aim_at: None, night_emissive: None, color: 0x202024, roughness: 0.6, metalness: 0.2, emissive: 0.0, reflection: 0.0, follow: None, on_ground: false, material: None }
     }
 }
 

@@ -6,6 +6,7 @@
 
 pub mod wall_image;
 mod bodies;
+pub mod daylight;
 pub mod params;
 pub mod camera;
 pub mod poi;
@@ -30,6 +31,7 @@ pub mod trail;
 pub mod waterfall;
 pub mod texture;
 
+pub use daylight::{Daylight, Moment};
 pub use camera::{file_stem, look_angles, look_direction, focal_of_fov, fov_of_focal, FOCAL_PRESETS, SENSOR_HEIGHT_MM, sheet_cell, sheet_grid, CameraDof, ShotCamera, SheetLayout};
 pub use layout::{builtin_mask, next_composition_id, CameraSource, Cell, Composition, Framing, LayoutPreset, MaskImage, Placed, Shape, ViewLayout, BUILTIN_MASKS, CELL_NUMBERS, MASK_MAX};
 pub use landscape::{canyon_color, canyon_height, CanyonStyle, TerrainStyle};

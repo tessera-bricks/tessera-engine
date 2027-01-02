@@ -112,3 +112,22 @@ A group of scattered objects, or the stones of a ground, holds at most `scatter:
 ## Bodies and space over any painted sky
 
 A setting whose sky is painted (`SkySpec::Clouds`) can be given suns, neighbour planets, a galaxy, a pulsar, a black hole, and space behind them: `StageState::add_bodies` adds them to the sky (nothing shows until asked for) with their settings (`params/<id>`), `carry_bodies` takes them to another setting, `remove_planet` and `remove_sun` take one out. Their starting values come from `scenes/sky_bodies.json`, written by `scenes/tools/bodies.py`.
+
+## One sky for every hour
+
+A painted sky whose `aerial.follow` is 1 follows its sun (`tessera_stage::daylight`). Two numbers drive it, both keyable on the
+timeline: `sky/sun_elevation` (day, dusk, night) and `sky/aerial/atmosphere` (1 as on the ground, 0 space).
+
+- The colours of the scene are those of its day: a high sun with a full atmosphere changes nothing.
+- A low sun turns the light and the horizon orange; a set one darkens the sky, and a faint moonlight takes over the shadow.
+- As the air thins the sky goes to black, clouds and haze fade, and the stars and the nebula show through.
+- `StageState::under_the_sky` returns the state as it is lit; the renderer applies it, the saved scene keeps the day values.
+
+A sky without `follow` draws as before.
+
+The moon (`sky/aerial/moon/*`) is a body like the planets. The suns light it from where they stand, which gives its phase
+(`auto_phase` 0 sets `phase` and `tilt` by hand). Up at night, it lights the scene from where it stands, more when it
+is fuller; with no moon a faint glimmer keeps the model readable.
+
+A setting marks its night lamps (`night` on a light, `night_emissive` on a solid). Under a sky that follows its sun they come on
+after sunset, or as `sky/aerial/lamps` says (0 automatic, 1 off, 2 on). The race circuit works this way.

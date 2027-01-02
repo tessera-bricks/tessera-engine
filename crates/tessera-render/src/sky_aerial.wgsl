@@ -60,7 +60,7 @@ fn cloud_bank(d: vec3<f32>, behind: vec3<f32>, sun_dir: vec3<f32>, centre: f32, 
     let toward = normalize(sun_dir + vec3<f32>(0.0, 0.8, 0.0)) * squash * 0.22;
     let lit = clamp(0.5 + (density - (s_fbm(p + toward, 6) * 0.72 + s_fbm((p + toward) * 0.38 + vec3<f32>(5.0), 3) * 0.3)) * 4.5, 0.0, 1.0);
     let shade = mix(st.sky_zenith.rgb, st.sky_horizon.rgb, 0.55) * 0.82;
-    let bright = mix(vec3<f32>(1.0), st.sky_sun.rgb, 0.6) * 1.05;
+    let bright = mix(vec3<f32>(1.0), st.sky_sun.rgb, 0.6) * 1.05 * hour_tint();
     var cloud = mix(shade, bright, lit * lit);
     cloud += st.sky_sun.rgb * pow(max(dot(d, sun_dir), 0.0), 8.0) * (1.0 - cover) * 0.8;
     cloud = mix(cloud, mix(st.sky_horizon.rgb, behind, 0.5), far);
@@ -68,23 +68,24 @@ fn cloud_bank(d: vec3<f32>, behind: vec3<f32>, sun_dir: vec3<f32>, centre: f32, 
 }
 
 // What stands in a sky with air: the far objects, then the planets.
-fn far_bodies(d: vec3<f32>, clear: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
-    var sky = black_hole(d, pulsar(d, galaxy(d, clear)));
+// `behind` is the sky they stand in, `clear` the air alone, which the night side of a planet is lost into.
+fn far_bodies(d: vec3<f32>, behind: vec3<f32>, clear: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
+    var sky = black_hole(d, pulsar(d, galaxy(d, behind)));
     // the farthest first, so that the first planet is in front
     sky = neighbour_planet(2, d, clear, sky, sun_dir);
     sky = neighbour_planet(1, d, clear, sky, sun_dir);
     return neighbour_planet(0, d, clear, sky, sun_dir);
 }
 
-fn aerial_clouds(d: vec3<f32>, clear: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
-    var sky = far_bodies(d, clear, sun_dir);
+fn aerial_clouds(d: vec3<f32>, behind: vec3<f32>, clear: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
+    var sky = far_bodies(d, behind, clear, sun_dir);
     let drift = st.aerial2.x;
     if (st.aerial.w > 0.001 && d.y > 0.02) {
         let p = turned(d, drift * 0.3).xz / (d.y + 0.18);
         let streak = s_fbm(vec3<f32>(p.x * 1.1 + p.y * 0.5, (p.y - p.x * 0.4) * 5.5, 3.0), 5);
         let patchy = s_fbm(vec3<f32>(p * 0.9, 17.0), 3);
         let thin = smoothstep(0.45, 0.85, streak) * smoothstep(0.3, 0.65, patchy) * st.aerial.w * smoothstep(0.02, 0.3, d.y);
-        sky = mix(sky, mix(vec3<f32>(1.0), st.sky_sun.rgb, 0.4), thin * 0.75);
+        sky = mix(sky, mix(vec3<f32>(1.0), st.sky_sun.rgb, 0.4) * hour_tint(), thin * 0.75);
     }
     let size = 1.0 / max(st.sky_horizon.w, 0.1);
     // the far bank first, smaller puffs nearer the horizon and washed by the air; then the nearer one over it

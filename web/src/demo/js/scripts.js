@@ -29,6 +29,8 @@ export const SCRIPTS = [
     `await v.setStage('jungle');\nconst relief = (await v.getStage()).params.find((p) => p.id === 'relief_height');\nfor (const value of [relief.min, relief.max, relief.default]) {\n  log('relief_height ' + value + ' -> ' + await v.setStageParam('relief_height', value));\n  await sleep(1200);\n}\nlog('unknown parameter -> ' + await v.setStageParam('nope', 1));`,
     // bodies added to a painted sky follow to another setting, and leave when the same one is loaded again
     `await v.setStage('jungle');\nlog((await v.getStage()).params.some((p) => p.id === 'planet_count') ? 'bodies already there' : 'no bodies in this setting (added in the studio: Sky tab)');\nawait v.setStage('aerial');\nlog('planet_count -> ' + await v.setStageParam('planet_count', 2));\nawait sleep(1500);`,
+    // one sky for every hour: a sunset into a starry night, then the air thins down to space
+    `await v.setStage('aerial');\nconst keys = (path, a, b, c) => ({ path, keys: [{ t: 0, value: a }, { t: 4, value: b }, { t: 8, value: c }] });\nawait v.loadTimeline({ duration: 8, fps: 30, cuts: [], links: [], tracks: [\n  keys('sky/aerial/follow', 1, 1, 1),\n  keys('sky/sun_elevation', 45, -25, 30),\n  keys('sky/aerial/atmosphere', 1, 1, 0) ] });\nawait v.play();\nawait sleep(8500);\nawait v.pause();`,
     `await v.setStage('plateau');\nawait v.setSky(false);\nawait sleep(1500);\nawait v.setSky(true);\nawait sleep(1500);`,
     `const hdr = (await files()).find((f) => f.ext === 'hdr');\nif (hdr) await v.setEnvironment(hdr.url);\nelse log('no .hdr in web/demo/models/: environment not tried');`,
     `await v.setStage('none');`,
